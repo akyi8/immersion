@@ -87,6 +87,9 @@
     <span class="status">{said(saver.status)}</span>
   </div>
   {#if saver.problem}<p class="problem" role="alert">{saver.problem}</p>{/if}
+  <!-- The front matter and the back matter only hold their rules, so neither offers a
+       place for text of its own (Cerys, November 28). Text already written there still shows. -->
+  {#if !/chapter\/(front|back)-matter$/.test(section.placed.key) || section.placed.element.flavor.trim()}
   <GameText
     compact
     text={section.placed.element.flavor}
@@ -97,6 +100,7 @@
       intro = t;
       saver.push(null);
     }} />
+  {/if}
 
   <div class="read">
     {#each section.items as item, i (item.type === 'rule' ? item.placed.key : `heading-${i}`)}

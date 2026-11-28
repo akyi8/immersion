@@ -227,8 +227,6 @@
     }
     return found;
   });
-  /** The worlds built on a base game that is on the page as a world of its own. */
-  const builtOnWorld = (w: ShelfWorld) => [...builtOn].find(([rel]) => engineFolder(rel) === w.path)?.[1] ?? [];
   // Engines named by a world and not yet on the page themselves.
   const baseGames = $derived(
     [...builtOn].filter(([rel]) => !!engineFolder(rel) && !(worlds ?? []).some((w) => w.path === engineFolder(rel))).map(([rel, built]) => ({ rel, built })),
@@ -265,7 +263,6 @@
       engineNames = { ...engineNames, ...names };
     })();
   });
-  const listed = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`);
   const lower = $derived(lowerWorlds.length > 0 || baseGames.length > 0 || (!!info?.path && !hasJournal));
   async function archive(world: ShelfWorld, on: boolean) {
     if (world.worldMd === null) return;
@@ -379,14 +376,13 @@
             </span>
             <span class="about">
               <span class="name">{engineNames[base.rel] ?? ''}</span>
-              <span class="does">The base game. {listed(base.built.map((w) => w.name))} {base.built.length === 1 ? 'is' : 'are'} built on it.</span>
+              <span class="does">The base game</span>
             </span>
             <span class="opens">Game</span>
           </button>
         {/each}
         {#each lowerWorlds as world (world.path)}
           {@const only = onlyOf(world)}
-          {@const built = only === 'game' ? builtOnWorld(world) : []}
           <button type="button" class="strip" disabled={world.missing} onclick={() => onOpen(world.path)} oncontextmenu={(e) => worldMenu(e, world)} title={world.path} use:dropImage={(image) => !world.missing && setCover(world, image)}>
             {#if world.cover || world.journal}
               <span class="thumb"><img src={world.cover ?? realWorld} alt="" /></span>
@@ -398,7 +394,7 @@
             <span class="about">
               <span class="name">{world.name}</span>
               <span class="does">
-                {#if world.missing}Not found on this computer{:else if built.length}The base game. {listed(built.map((w) => w.name))} {built.length === 1 ? 'is' : 'are'} built on it.{:else}{world.tagline || (world.journal ? 'Your journal' : '')}{/if}
+                {#if world.missing}Not found on this computer{:else}{world.tagline || (world.journal ? 'Your journal' : '')}{/if}
               </span>
             </span>
             <span class="opens">{MODULE_NAMES[only] ?? only}</span>
