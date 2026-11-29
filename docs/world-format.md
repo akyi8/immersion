@@ -609,19 +609,21 @@ extends: module/when-to-roll
 *Wren wants to cross the pier in the fog. The narrator calls for a roll, because the guard is listening.*
 ```
 
-A core rule can be one that each world writes for itself, such as a walkthrough of a sample protagonist. The engine's rule carries `each_world: yes` in its header:
+Every rule has one owner: the engine, or a world that has taken the rule over. A world owns a core rule when its add-on for the rule carries `owns: yes`:
 
 ```markdown
 ---
 name: Reading a Protagonist
-kind: module
-each_world: yes
+kind: add-on
+tags: [ add-on ]
+extends: module/reading-a-protagonist
+owns: yes
 ---
 
-A sample protagonist, read top to bottom.
+Wren Okafor, read top to bottom.
 ```
 
-The engine keeps the rule's name and its place in the book. The engine's own text for the rule can be blank, a note to the designer, or a version that any world could print. A world writes its text in the same `add-on` file, and for this rule the world's text prints in place of the engine's text, not after it. A world that has written nothing prints the engine's text. The engine's book always prints the engine's text and never a world's. The line is read only on an engine's rule. The app sets it from the rule's menu in the base game's book, with "Each world writes its own", and removes it with "Every world prints this text".
+For a rule the world owns, the world's text is the rule in that world. It prints in place of the engine's text, not after it, and a change to the engine's text does not reach it. The engine keeps the rule's name and its place in the book, and the engine's own book always prints the engine's text. The app sets the line when the writer hands a rule to the world from the owner pill beside the rule's name, and it starts the world's text as a copy of the engine's, followed by what the world had already added after the rule. Archiving the add-on returns the rule to the engine. An add-on without the line adds to the engine's rule, as described above. The earlier `each_world:` line on an engine's rule is no longer read.
 
 A world can give a core rule or a core section its own title. The title is the `name` of the world's add-on for that part, whenever it differs from the engine's name. A core section's add-on is the file `elements/add-on/chapter-<id>.md` and extends `chapter/<id>`:
 

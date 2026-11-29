@@ -38,12 +38,12 @@ test("a world's book shows a core rule and a core section under the world's own 
     'kinds/chapter.md': '---\nname: Section\nplural: Sections\n---\n',
     'kinds/add-on.md': '---\nname: Add-on\nplural: Add-ons\n---\n',
     'elements/chapter/welcome.md': '---\nname: Welcome\nkind: chapter\nitems:\n  - module/the-world\n  - module/the-system\n---\n',
-    'elements/module/the-world.md': '---\nname: The World\nkind: module\neach_world: yes\n---\n',
+    'elements/module/the-world.md': '---\nname: The World\nkind: module\n---\n',
     'elements/module/the-system.md': '---\nname: The System\nkind: module\n---\n\nHow the system works.\n',
   });
   const world = new MemoryFs({
     'game/book.md': '---\nname: Harrowgate\n---\n',
-    'game/elements/add-on/the-world.md': '---\nname: Low Water\nkind: add-on\nextends: module/the-world\n---\n\nThe tide is out.\n',
+    'game/elements/add-on/the-world.md': '---\nname: Low Water\nkind: add-on\nextends: module/the-world\nowns: yes\n---\n\nThe tide is out.\n',
     'game/elements/add-on/chapter-welcome.md': '---\nname: Welcome to Harrowgate\nkind: add-on\nextends: chapter/welcome\n---\n',
     'game/elements/add-on/the-system.md': '---\nname: The System\nkind: add-on\nextends: module/the-system\n---\n\nIn Harrowgate, too.\n',
   });

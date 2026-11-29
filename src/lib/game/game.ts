@@ -538,33 +538,33 @@ function plainTree(game: Game, origin: BookOrigin): BookTree | null {
   return { origin, book, divisions, loose: sections(book.chapters, origin), front: matter(base.frontMatter, book.frontMatter), back: matter(base.backMatter, book.backMatter) };
 }
 
-/** The header line that marks a core rule each world writes for itself. */
-export const SLOT = 'each_world';
+/** The line in a world's add-on that says the world has taken the rule over. */
+export const OWNS = 'owns';
 
 /**
- * Whether a core rule is one each world writes for itself (Cerys, November 27). The base
- * game keeps the rule's name and place, and its text there is blank or generic. A world's
- * own text, kept in its add-on for the rule, takes the place of the base text in that world.
+ * Whether a world owns a core rule (Cerys, November 29). Every rule has one owner: the
+ * base game, or a world that has taken it over. A world takes a rule over from the pill
+ * beside its name, which starts the world's text from the base game's, and from then on
+ * the world's text is the rule in that world and the base game's changes no longer reach
+ * it. The mark is `owns: yes` in the world's add-on for the rule. `piece` is that add-on.
  */
-export function isSlot(p: Placed): boolean {
-  if (p.origin !== 'engine' || p.element.kind !== 'module') return false;
-  const v = p.element.fields[SLOT];
+export function owned(piece: Placed | null | undefined): boolean {
+  const v = piece?.element.fields[OWNS];
   return typeof v === 'string' && ['yes', 'true'].includes(v.trim().toLowerCase());
 }
 
 /**
  * A rule's text as a book prints it, in parts and in order. The base game's book prints
- * the rule's own text. A world's book prints a core rule and then what the world adds,
- * except for a rule each world writes for itself, where the world's text stands alone and
- * the base text prints only while the world has written nothing.
+ * the rule's own text. A world's book prints a core rule and then what the world adds
+ * after it, except for a rule the world owns, where the world's text stands alone.
  */
 export function printedText(game: Game, p: Placed, inWorld: boolean): { from: 'base' | 'world'; text: string }[] {
   const own = p.element.flavor.trim();
   const piece = inWorld && p.origin === 'engine' && p.element.kind === 'module' ? game.addOns.get(refOf(p.element)) : undefined;
   const added = (piece?.element.flavor ?? '').trim();
   const from = p.origin === 'engine' ? ('base' as const) : ('world' as const);
+  if (owned(piece)) return added ? [{ from: 'world', text: added }] : [];
   if (!added) return own ? [{ from, text: own }] : [];
-  if (isSlot(p)) return [{ from: 'world', text: added }];
   return [...(own ? [{ from, text: own }] : []), { from: 'world' as const, text: added }];
 }
 

@@ -5,7 +5,7 @@
   import type { Frame } from '../../lib/index/frame';
   import { Saver, said } from '../../lib/game/saver.svelte';
   import GameBanner, { type PictureChoice } from './GameBanner.svelte';
-  import CoreMark from './CoreMark.svelte';
+  import OwnerMark from './OwnerMark.svelte';
   import RuleBody from './RuleBody.svelte';
 
   /**
@@ -83,7 +83,7 @@
     {/snippet}
   </GameBanner>
   <div class="marks">
-    {#if rule.origin === 'engine'}<CoreMark {engineName} />{/if}
+    {#if rule.origin === 'engine'}<OwnerMark {rule} {worldPiece} {inWorld} {engineName} {worldName} />{/if}
     <span class="status">{said(busy)}</span>
   </div>
   {#if own.problem || world.problem}<p class="problem" role="alert">{own.problem || world.problem}</p>{/if}

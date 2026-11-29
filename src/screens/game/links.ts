@@ -9,3 +9,11 @@ export interface GameLinks {
   /** Whether the page in this pane links names. Front and back matter do not (Cerys, November 11). */
   linked(pane: string): boolean;
 }
+
+/** How a rule's owner pill hands the rule to the world whose book is open. */
+export const OWNER = 'immersion.game-owner';
+
+export interface Owner {
+  /** The world takes a core rule over, starting from the base game's text. */
+  take(rule: import('../../lib/game/game').Placed): Promise<void>;
+}

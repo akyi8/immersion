@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { isSlot, type Placed } from '../../lib/game/game';
+  import { owned, type Placed } from '../../lib/game/game';
   import GameText from './GameText.svelte';
 
   /**
@@ -8,10 +8,9 @@
    * and never a change to the rule. A core rule with nothing added shows a small control
    * to add it, and no empty box.
    *
-   * A core rule each world writes for itself (Cerys, November 27) turns that around. In a
-   * world's book the world's text is the rule and stands first, and the base text folds
-   * away under it, because that world does not print it. Until the world writes its own,
-   * the base text shows, with a line saying so.
+   * A rule the world owns (Cerys, November 29) turns that around. The world's text is the
+   * rule there and stands alone, and the base game's text folds away under it, for
+   * reference, because that world does not print it.
    */
   let {
     rule,
@@ -31,7 +30,7 @@
   } = $props();
 
   const core = $derived(rule.origin === 'engine');
-  const slot = $derived(isSlot(rule));
+  const mine = $derived(owned(worldPiece));
   const written = $derived((worldPiece?.element.flavor ?? '').trim() !== '');
   // Opened by the control, before anything is typed. It stays open once it has been written in.
   let opened = $state(false);
@@ -51,27 +50,17 @@
     text={rule.element.flavor}
     self="game:{rule.key}"
     label="{rule.element.name}, the rule"
-    placeholder={slot ? `Each world writes its own text here. A note to the designer, or a version any world could print, can go here.` : 'The rule, as the book prints it.'}
+    placeholder="The rule, as the book prints it."
     onChange={onText} />
 {/snippet}
 
-{#if slot && inWorld}
-  {#if opened}
-    <div class="world own" bind:this={box}>
-      <span class="label">{worldName}'s own</span>
-      <GameText compact text={worldPiece?.element.flavor ?? ''} label="{rule.element.name}, in {worldName}" placeholder="{worldName}'s text for this rule. It prints in place of the base text." onChange={onWorld} />
-    </div>
-    <details class="base">
-      <summary>{written ? `The base text, which ${worldName} does not print` : `The base text, which prints until ${worldName} writes its own`}</summary>
-      {@render base()}
-    </details>
-  {:else}
-    <p class="unwritten">Each world writes its own text for this rule. {worldName} has not yet, so the base text shows.</p>
+{#if mine && core && inWorld}
+  <GameText compact text={worldPiece?.element.flavor ?? ''} label="{rule.element.name}, in {worldName}" placeholder="{worldName}'s text for this rule." onChange={onWorld} />
+  <details class="base">
+    <summary>The base game's text, which {worldName} does not print</summary>
     {@render base()}
-    <button type="button" class="add" onclick={open} title="Write {worldName}'s own text for this rule">+ {worldName}'s own</button>
-  {/if}
+  </details>
 {:else}
-  {#if slot}<p class="unwritten">Each world writes its own text for this rule. What is written here prints only in a world that has not.</p>{/if}
   {@render base()}
   {#if core && inWorld}
     {#if opened}
@@ -98,14 +87,6 @@
     margin-bottom: 2px;
     font-size: calc(11px * var(--type));
     color: var(--accent);
-  }
-  .world.own {
-    margin: 0 0 8px;
-  }
-  .unwritten {
-    margin: 0 0 6px;
-    font-size: calc(12.5px * var(--type));
-    color: var(--muted);
   }
   .base summary {
     cursor: pointer;

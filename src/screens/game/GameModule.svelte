@@ -19,7 +19,7 @@
   import { spell } from '../../lib/spell';
   import type { WikiIndex } from '../../lib/index/wiki';
   import { gameScanner, isGameLink, GAME_LINK } from '../../lib/game/links';
-  import { GAME_LINKS, type GameLinks } from './links';
+  import { GAME_LINKS, OWNER, type GameLinks, type Owner } from './links';
   import { views } from '../../lib/view.svelte';
   import type { WorldFs, ImageSource } from '../../lib/fs/types';
   import type { Navigator } from '../../lib/nav.svelte';
@@ -30,13 +30,13 @@
   import {
     bookTree,
     gameFileWith,
-    isSlot,
+    owned,
+    OWNS,
     loadGame,
     pathIn,
     pictureOf,
     titled,
     refOf,
-    SLOT,
     sourceOf,
     withBody,
     type DivisionNode,
@@ -332,6 +332,24 @@
     const pre = places.sections.has(key) ? SEC : places.ruleIn.has(key) ? RULE : tree?.divisions.some((d) => d.placed.key === key) ? DIV : EL;
     nav.open(`${pre}${key}`);
   }
+  // A world takes a core rule over (Cerys, November 29). The world's text starts as the
+  // base game's, with whatever the world had already added after it, so the writer
+  // rewrites from the rule as it read a moment ago.
+  async function takeOver(rule: Placed) {
+    if (!game) return;
+    try {
+      await saveAll();
+      const core = game.elements.find((x) => x.key === rule.key) ?? rule;
+      const piece = await worldPieceOf(core);
+      const text = [core.element.flavor.trim(), piece.element.flavor.trim()].filter(Boolean).join('\n\n');
+      await save(piece, { ...piece.element, flavor: text, fields: { ...piece.element.fields, [OWNS]: 'yes' } });
+      await load();
+      notice = `${worldName} owns ${rule.element.name} now. Its text here started as ${engineName}'s, and changes to ${engineName}'s text no longer reach it. "Give back to ${engineName}" in the rule's menu undoes this.`;
+    } catch (e) {
+      notice = errorText(e);
+    }
+  }
+  setContext<Owner>(OWNER, { take: takeOver });
   setContext<GameLinks>(GAME_LINKS, {
     get scanner() {
       return linkScanner;
@@ -542,18 +560,6 @@
     }
   }
 
-  async function setSlot(p: Placed, on: boolean) {
-    try {
-      await saveAll();
-      await save(p, { ...p.element, fields: { ...p.element.fields, [SLOT]: on ? 'yes' : '' } });
-      notice = on
-        ? `${p.element.name} is now a rule each world writes for itself. A world's own text prints in place of what ${engineName} says here.`
-        : `${p.element.name} prints ${engineName}'s text in every world again, with what a world adds after it.`;
-    } catch (e) {
-      notice = errorText(e);
-    }
-  }
-
   // A rule, a section, or an element offers its menu from the corner of its page and from a
   // right click on its row: Rename, which puts the cursor in its title, and Archive.
   function menuFor(id: string): MenuEntry[] {
@@ -563,14 +569,10 @@
     return [
       ...(titled ? [{ label: 'Rename', run: () => (nav.open(id), titleFocus.request(id)) }] : []),
       ...(id.startsWith(RULE) ? [{ label: 'Tags…', run: () => ((tagProblem = ''), (tagText = p.element.tags.join(', ')), (tagging = p)) }] : []),
-      // A core rule can be one each world writes for itself. The switch is the base game's
-      // to set, so it is offered in the base game's book only.
-      ...(id.startsWith(RULE) && p.origin === 'engine' && !inWorld
-        ? [
-            isSlot(p)
-              ? { label: 'Every world prints this text', run: () => void setSlot(p, false) }
-              : { label: 'Each world writes its own', run: () => void setSlot(p, true) },
-          ]
+      // A rule the world took over goes back to the base game by archiving the world's text,
+      // which keeps it. It is here and not on the owner pill, so it takes a deliberate step.
+      ...(id.startsWith(RULE) && p.origin === 'engine' && inWorld && owned(game?.addOns.get(refOf(p.element)))
+        ? [{ label: `Give back to ${engineName}…`, run: () => ((archiveProblem = ''), (archiving = game!.addOns.get(refOf(p.element))!)) }]
         : []),
       ...(titled ? ['separator' as const] : []),
       // A core element belongs to the base game, so a world's book cannot archive it. The
