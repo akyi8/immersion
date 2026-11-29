@@ -56,6 +56,11 @@ export interface Placed {
   base: Placed | null;
   /** The element's picture, a file beside it with the same name, as a path inside its folder. */
   image: string | null;
+  /**
+   * Set on a core rule or section that a world's book shows under the world's own title
+   * (Cerys, November 29): the base game's name for it. The element's name is then the world's.
+   */
+  baseName?: string;
 }
 
 /**
@@ -402,7 +407,32 @@ export function overBase(base: string[], world: string[], own: (key: string) => 
   return out;
 }
 
+/**
+ * A world's own title for a core rule or a core section (Cerys, November 29). The base
+ * game names a part plainly, such as Opening Narrative, and a world's book prints its own
+ * name there. The title is the name of the world's add-on for that part, when it differs
+ * from the base game's.
+ */
+export function worldTitle(game: Game, p: Placed): string | null {
+  if (p.origin !== 'engine' || (p.element.kind !== 'module' && p.element.kind !== 'chapter')) return null;
+  const name = game.addOns.get(refOf(p.element))?.element.name.trim();
+  return name && name !== p.element.name ? name : null;
+}
+
+/** A core rule or section as a world's book shows it, under the world's own title when it has one. */
+export function titled(game: Game, p: Placed): Placed {
+  const title = p.baseName === undefined ? worldTitle(game, p) : null;
+  return title ? { ...p, element: { ...p.element, name: title }, baseName: p.element.name } : p;
+}
+
 export function bookTree(game: Game, origin: BookOrigin): BookTree | null {
+  const tree = plainTree(game, origin);
+  if (!tree || origin !== 'world') return tree;
+  const section = (s: SectionNode): SectionNode => ({ ...s, placed: titled(game, s.placed), items: s.items.map((i) => (i.type === 'rule' ? { ...i, placed: titled(game, i.placed) } : i)) });
+  return { ...tree, divisions: tree.divisions.map((d) => ({ ...d, sections: d.sections.map(section) })), loose: tree.loose.map(section), front: tree.front.map(section), back: tree.back.map(section) };
+}
+
+function plainTree(game: Game, origin: BookOrigin): BookTree | null {
   const book = game.books[origin];
   if (!book) return null;
   const inWorld = origin === 'world';

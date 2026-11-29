@@ -34,6 +34,7 @@
     loadGame,
     pathIn,
     pictureOf,
+    titled,
     refOf,
     SLOT,
     sourceOf,
@@ -227,7 +228,7 @@
     void load();
   });
 
-  const byKey = $derived(new Map((game?.elements ?? []).map((p) => [p.key, p])));
+  const byKey = $derived(new Map((game?.elements ?? []).map((p) => [p.key, game && chosen !== 'engine' && game.books.world ? titled(game, p) : p])));
   const expansionOf = (origin: Origin) => game?.expansions.find((x) => x.origin === origin) ?? null;
   /** The engine's, the world's, or an expansion's name. */
   const originName = (origin: Origin) => (origin === 'engine' ? engineName : origin === 'world' ? worldName : (expansionOf(origin)?.name ?? origin));
@@ -390,6 +391,20 @@
    */
   async function save(p: Placed, next: Element, base: Element = p.element) {
     if (!game) return;
+    // A core rule or section under the world's own title: the title is the world's, kept
+    // as the name of the world's add-on, and the base game's name is never written over.
+    // The first time a world renames one, it has no title yet, and gains one here.
+    const renamedInWorld = inWorld && p.origin === 'engine' && (p.element.kind === 'module' || p.element.kind === 'chapter') && next.name !== base.name;
+    if (p.baseName !== undefined || renamedInWorld) {
+      const real = () => game!.elements.find((x) => x.key === p.key)!;
+      if (next.name !== base.name) {
+        const piece = await worldPieceOf(real());
+        await save(piece, { ...piece.element, name: next.name.trim() || real().element.name });
+      }
+      const core = real();
+      swap(core, await edit.saveElement(game, core, { ...next, name: core.element.name }, { ...base, name: core.element.name }, merge3));
+      return;
+    }
     // The page is shown what the file now holds, which may be more than it wrote.
     swap(p, await edit.saveElement(game, p, next, base, merge3));
   }
