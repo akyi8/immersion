@@ -5,6 +5,7 @@
   import { Saver, said } from '../../lib/game/saver.svelte';
   import GameBanner, { type PictureChoice } from './GameBanner.svelte';
   import GameText from './GameText.svelte';
+  import CoreMark from './CoreMark.svelte';
 
   /**
    * A front page (Cerys, November 9): the book's own, or one division's, like a
@@ -20,6 +21,8 @@
     onFrame,
     onSave,
     contents,
+    noText = false,
+    owner = null,
   }: {
     place: string;
     name: string;
@@ -29,6 +32,10 @@
     onFrame: (frame: Frame) => Promise<void>;
     onSave: (changes: { name: string; text: string; was: { name: string; text: string } }) => Promise<void>;
     contents: { label: string; note?: string; open: () => void }[];
+    /** A division holds its sections and no text of its own (Cerys, November 29). Text already written still shows. */
+    noText?: boolean;
+    /** Whose this part is, shown as a pill: the base game's, or the world's own. */
+    owner?: { engineName: string; worldName?: string } | null;
   } = $props();
 
   let heading = $state((() => name)());
@@ -57,8 +64,9 @@
       <input class="title" type="text" use:retitle={{ id: '', name: heading, rename }} aria-label="Title" autocomplete="off" />
     {/snippet}
   </GameBanner>
-  <div class="status-row"><span class="status">{said(saver.status)}</span></div>
+  <div class="status-row">{#if owner}<CoreMark engineName={owner.engineName} worldName={owner.worldName ?? ''} />{/if}<span class="status">{said(saver.status)}</span></div>
   {#if saver.problem}<p class="problem" role="alert">{saver.problem}</p>{/if}
+  {#if !noText || body.trim()}
   <GameText
     text={body}
     label="Front page text"
@@ -67,6 +75,7 @@
       text = t;
       saver.push(null);
     }} />
+  {/if}
   {#if contents.length}
     <ol class="contents">
       {#each contents as c, i (i)}
@@ -105,6 +114,9 @@
   .status-row {
     display: flex;
     justify-content: flex-end;
+  }
+  .status-row :global(.core) {
+    margin-right: auto;
   }
   .status {
     font-family: var(--font-label);

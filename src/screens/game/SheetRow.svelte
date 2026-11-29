@@ -102,7 +102,7 @@
   <th scope="row">
     <textarea rows="1" use:grow bind:value={draft.name} oninput={() => saver.push(null)} onkeydown={(e) => move(e, true)} aria-label="Name" spellcheck="false"></textarea>
     <span class="under">
-      {#if placed.origin === 'engine'}<CoreMark {engineName} />{/if}
+      {#if placed.origin === 'engine'}<CoreMark {engineName} brief />{/if}
       <button type="button" class="open" title="Open {placed.element.name} as a page" aria-label="Open {placed.element.name} as a page" onclick={onOpen}>
         <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M5.5 2.5 H2.5 V11.5 H11.5 V8.5 M8 2.5 H11.5 V6 M11.5 2.5 L6.5 7.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>

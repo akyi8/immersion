@@ -1014,6 +1014,8 @@
             {@const d = tree?.divisions.find((x) => x.placed.key === p.key)}
             <FrontPage
               place="{tree?.book.name ?? ''} · Division"
+              noText
+              owner={game?.engine ? (p.origin === 'engine' ? { engineName } : { engineName, worldName: originName(p.origin) }) : null}
               name={d?.placed.element.name ?? p.element.name}
               body={d?.placed.element.flavor ?? p.element.flavor}
               picture={shown(id, pictureFor(p))}
