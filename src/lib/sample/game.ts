@@ -59,8 +59,8 @@ layout: [ flavor, carries, competition ]
 
 A kind of place that sells, and the kind of person who runs it. Each world writes its own.
 `,
-    'kinds/module.md': '---\nname: Rule\nplural: Rules\nfields: []\nbody: Text\n---\n\nOne rule of the book: a major rule, or a major rule with a few minor ones.\n',
-    'kinds/chapter.md': '---\nname: Section\nplural: Sections\nfields:\n  - { key: items, label: Rules, type: list }\nlayout: [ flavor, items ]\nbody: Introduction\n---\n\nA rule section of the book, with its rules in order.\n',
+    'kinds/module.md': '---\nname: Section\nplural: Sections\nfields: []\nbody: Text\n---\n\nOne section of a chapter, printed under its own heading.\n',
+    'kinds/chapter.md': '---\nname: Chapter\nplural: Chapters\nfields:\n  - { key: items, label: Sections, type: list }\nlayout: [ flavor, items ]\nbody: Introduction\n---\n\nA chapter of the book: its introduction, then its sections in order.\n',
     'kinds/division.md': '---\nname: Division\nplural: Divisions\nfields:\n  - { key: sections, label: Sections, type: list }\n  - { key: catalog, label: Kinds listed, type: list }\nlayout: [ flavor, sections, catalog ]\nbody: Front page\n---\n\nA division of the book, with its own front page.\n',
     'kinds/add-on.md': '---\nname: Add-on\nplural: Add-ons\nfields:\n  - { key: extends, label: Adds to, type: line }\nbody: Text\n---\n\nA world\'s piece of a core element.\n',
     'elements/chapter/front-matter.md': '---\nname: Front Matter\nkind: chapter\ntags: [ core, chapter ]\nitems:\n  - module/safety\n---\n',

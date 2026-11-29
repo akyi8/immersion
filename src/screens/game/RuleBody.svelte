@@ -49,13 +49,13 @@
     compact
     text={rule.element.flavor}
     self="game:{rule.key}"
-    label="{rule.element.name}, the rule"
-    placeholder="The rule, as the book prints it."
+    label="{rule.element.name}, the section"
+    placeholder="The section, as the book prints it."
     onChange={onText} />
 {/snippet}
 
 {#if mine && core && inWorld}
-  <GameText compact text={worldPiece?.element.flavor ?? ''} label="{rule.element.name}, in {worldName}" placeholder="{worldName}'s text for this rule." onChange={onWorld} />
+  <GameText compact text={worldPiece?.element.flavor ?? ''} label="{rule.element.name}, in {worldName}" placeholder="{worldName}'s text for this section." onChange={onWorld} />
   <details class="base">
     <summary>The base game's text, which {worldName} does not print</summary>
     {@render base()}

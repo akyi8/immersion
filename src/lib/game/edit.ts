@@ -44,12 +44,13 @@ export const homeOf = (game: Game, origin: Origin): Source => (origin === 'engin
  * Makes a new element of a kind, in the engine, the world, or an expansion, and returns
  * its key. A core element is tagged `core`, and an expansion's carries the expansion's tag.
  */
-export async function addElement(game: Game, origin: Origin, kindId: string, name: string): Promise<string> {
+export async function addElement(game: Game, origin: Origin, kindId: string, name: string, tags: string[] = []): Promise<string> {
   const kind = game.kinds.get(kindId);
   if (!kind) throw new Error(`This game has no ${kindId} kind yet.`);
   const taken = new Set(game.elements.filter((p) => p.origin === origin).map((p) => refOf(p.element)));
   const e = newElement(name, kind, taken);
-  e.tags = origin === 'engine' ? ['core', kind.id] : isExpansion(origin) ? [origin, kind.id] : [kind.id];
+  // An element made inside a family takes the family's tags, so it is listed where it was made.
+  e.tags = [...new Set([...(origin === 'engine' ? ['core', kind.id] : isExpansion(origin) ? [origin, kind.id] : [kind.id]), ...tags])];
   const src = homeOf(game, origin);
   await src.fs.writeText(pathIn(src, e.path), writeElement(e, kind));
   return `${origin}:${refOf(e)}`;

@@ -79,7 +79,7 @@
 <article class="rule">
   <GameBanner url={picture?.url ?? null} frame={picture?.frame ?? null} {place} {choices} {onFrame}>
     {#snippet title()}
-      <input class="title" type="text" use:retitle={{ id: titleId, name, rename }} aria-label="Rule name" autocomplete="off" />
+      <input class="title" type="text" use:retitle={{ id: titleId, name, rename }} aria-label="Section name" autocomplete="off" />
     {/snippet}
   </GameBanner>
   <div class="marks">

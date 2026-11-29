@@ -79,11 +79,11 @@
 <article class="section">
   <GameBanner url={picture?.url ?? null} frame={picture?.frame ?? null} {place} {choices} {onFrame}>
     {#snippet title()}
-      <input class="title" type="text" use:retitle={{ id: titleId, name, rename }} aria-label="Section name" autocomplete="off" />
+      <input class="title" type="text" use:retitle={{ id: titleId, name, rename }} aria-label="Chapter name" autocomplete="off" />
     {/snippet}
   </GameBanner>
   <div class="status-row">
-    <span class="meta">{#if section.placed.origin === 'engine'}<CoreMark {engineName} />{/if}{rules} {rules === 1 ? 'rule' : 'rules'}</span>
+    <span class="meta">{#if section.placed.origin === 'engine'}<CoreMark {engineName} />{/if}{rules} {rules === 1 ? 'section' : 'sections'}</span>
     <span class="status">{said(saver.status)}</span>
   </div>
   {#if saver.problem}<p class="problem" role="alert">{saver.problem}</p>{/if}
@@ -94,8 +94,8 @@
     compact
     text={section.placed.element.flavor}
     self="game:{section.placed.key}"
-    label="Section introduction"
-    placeholder="The section's introduction, before its first rule."
+    label="Chapter introduction"
+    placeholder="The chapter's introduction, before its first section."
     onChange={(t) => {
       intro = t;
       saver.push(null);
@@ -129,12 +129,12 @@
           await onAddRule(n);
         }}>
         <!-- svelte-ignore a11y_autofocus -->
-        <input type="text" bind:value={newName} placeholder="The new rule's name" aria-label="The new rule's name" autocomplete="off" autofocus onkeydown={(e) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), (naming = false))} />
+        <input type="text" bind:value={newName} placeholder="The new section's name" aria-label="The new section's name" autocomplete="off" autofocus onkeydown={(e) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), (naming = false))} />
         <button type="submit" disabled={!newName.trim()}>Add</button>
         <button type="button" class="quiet" onclick={() => (naming = false)}>Cancel</button>
       </form>
     {:else}
-      <button type="button" class="add" onclick={() => (naming = true)}>+ New rule</button>
+      <button type="button" class="add" onclick={() => (naming = true)}>+ New section</button>
     {/if}
     {#if section.elements.length}
       <p class="divider">Listed here</p>

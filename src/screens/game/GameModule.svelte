@@ -7,6 +7,7 @@
   import { labelIcon } from '../../lib/icons.svelte';
   import { hasLabel } from '../../lib/game/labels';
   import { baseGameHere } from '../../lib/game/base';
+  import { familiesOf, familyAt, membersOf } from '../../lib/game/families';
   import { freePath } from '../../lib/archive';
   import { errorText } from '../../lib/errors';
   import Dialog from '../shelf/Dialog.svelte';
@@ -255,7 +256,15 @@
     }
     return { sectionIn, ruleIn, sections };
   });
-  const catalogOf = (kind: string) => (tree?.divisions ?? []).flatMap((d) => d.catalog).find((c) => c.kind.id === kind) ?? null;
+  const catalogOf = (kind: string) => (tree?.divisions ?? []).flatMap((d) => d.catalog).find((c) => c.kind.id === kind.split('#')[0]) ?? null;
+  // A family's own list (Cerys, November 29): a kind's page narrowed to one family, opened
+  // from the family's folder in the sidebar, as `kind#family` or `kind#family#family`.
+  const listed = $derived((tree?.divisions ?? []).flatMap((d) => d.catalog.flatMap((c) => c.elements)));
+  function familyOf(key: string) {
+    const [kindId, ...path] = key.split('#');
+    const c = catalogOf(kindId);
+    return c && path.length ? familyAt(familiesOf(c.kind, c.elements, listed), path) : null;
+  }
 
   const kindsIn = (origin: Origin) =>
     [...(game?.kinds.values() ?? [])]
@@ -276,7 +285,7 @@
       if (!game) return false;
       if (index?.get(id)) return true;
       if (id.startsWith(FRONT)) return id === `${FRONT}${bookOrigin}` && !!tree;
-      if (id.startsWith(CAT)) return !!catalogOf(keyIn(id));
+      if (id.startsWith(CAT)) return !!catalogOf(keyIn(id)) && (!keyIn(id).includes('#') || !!familyOf(keyIn(id)));
       if (id.startsWith(KIND)) return game.kinds.has(id.split(':')[2]);
       if (id.startsWith(EXP)) return !!expansionOf(keyIn(id));
       if (id.startsWith(SEC)) return places.sections.has(keyIn(id));
@@ -288,7 +297,7 @@
     const entry = index?.get(id);
     if (entry) return entry.name;
     if (id.startsWith(FRONT)) return tree?.book.name ?? 'Book';
-    if (id.startsWith(CAT)) return catalogOf(keyIn(id))?.kind.plural ?? 'Aspects';
+    if (id.startsWith(CAT)) return [catalogOf(keyIn(id))?.kind.plural ?? 'Aspects', ...(familyOf(keyIn(id)) ?? []).map((f) => f.name)].join(' · ');
     if (id.startsWith(KIND)) {
       const [, origin, kind] = id.split(':');
       return `${game?.kinds.get(kind)?.plural ?? kind} (${originName(origin)})`;
@@ -344,7 +353,7 @@
       const text = [core.element.flavor.trim(), piece.element.flavor.trim()].filter(Boolean).join('\n\n');
       await save(piece, { ...piece.element, flavor: text, fields: { ...piece.element.fields, [OWNS]: 'yes' } });
       await load();
-      notice = `${worldName} owns ${rule.element.name} now. Its text here started as ${engineName}'s, and changes to ${engineName}'s text no longer reach it. "Give back to ${engineName}" in the rule's menu undoes this.`;
+      notice = `${worldName} owns ${rule.element.name} now. Its text here started as ${engineName}'s, and changes to ${engineName}'s text no longer reach it. "Give back to ${engineName}" in the section's menu undoes this.`;
     } catch (e) {
       notice = errorText(e);
     }
@@ -715,7 +724,7 @@
     const to = byKey.get(toKey);
     if (!rule || !from || !to || ruleKey === before) return;
     if (to.origin === 'engine' && rule.origin === 'world') {
-      notice = `${rule.element.name} is ${worldName}'s own rule, so it can go into ${worldName}'s sections but not a core one.`;
+      notice = `${rule.element.name} is ${worldName}'s own section, so it can go into ${worldName}'s chapters but not a core one.`;
       return;
     }
     notice = '';
@@ -780,11 +789,11 @@
     let to = byKey.get(toKey);
     if (!sec || !to || secKey === before) return;
     if (inWorld && sec.origin === 'engine') {
-      notice = `${sec.element.name} is a core section, so its place is set in ${engineName}'s book, and ${worldName} follows it.`;
+      notice = `${sec.element.name} is a core chapter, so its place is set in ${engineName}'s book, and ${worldName} follows it.`;
       return;
     }
     if (!inWorld && to.origin === 'engine' && sec.origin === 'world') {
-      notice = `${sec.element.name} is ${worldName}'s own section, so it belongs in ${worldName}'s book.`;
+      notice = `${sec.element.name} is ${worldName}'s own chapter, so it belongs in ${worldName}'s book.`;
       return;
     }
     notice = '';
@@ -797,9 +806,9 @@
     if (!fromKey) await load();
   }
 
-  async function addElement(origin: Origin, kindId: string, name: string): Promise<string> {
+  async function addElement(origin: Origin, kindId: string, name: string, tags: string[] = []): Promise<string> {
     if (!game) throw new Error('The game is not open');
-    return edit.addElement(game, origin, kindId, name);
+    return edit.addElement(game, origin, kindId, name, tags);
   }
 
   async function addRule(secKey: string, name: string, stay = false) {
@@ -823,7 +832,7 @@
     const key = await addElement(bookOrigin, 'chapter', name);
     await load();
     const sec = byKey.get(key);
-    if (!sec) throw new Error('The section could not be made.');
+    if (!sec) throw new Error('The chapter could not be made.');
     await save(sec, { ...sec.element, fields: { ...sec.element.fields, links: 'yes' } });
     const file = pathIn(bookSource, 'book.md');
     const text = await bookSource.fs.readText(file);
@@ -847,8 +856,8 @@
     nav.open(`${SEC}${key}`);
   }
 
-  async function add(origin: Origin, kindId: string, name: string, from: number, stay = false) {
-    const key = await addElement(origin, kindId, name);
+  async function add(origin: Origin, kindId: string, name: string, from: number, stay = false, tags: string[] = []) {
+    const key = await addElement(origin, kindId, name, tags);
     await load();
     // An element added from the sheet's last row is written there, so the page stays.
     if (!stay) openElement(key, from);
@@ -1006,7 +1015,7 @@
               onMoveText={textToFrontMatter}
               contents={[
                 ...tree.front.map((x) => ({ label: x.placed.element.name, note: `${x.items.length} pages`, open: () => nav.open(`${SEC}${x.placed.key}`, i) })),
-                ...tree.divisions.map((d) => ({ label: d.placed.element.name, note: d.catalog.length ? `${d.catalog.length} kinds` : `${d.sections.length} sections`, open: () => nav.open(`${DIV}${d.placed.key}`, i) })),
+                ...tree.divisions.map((d) => ({ label: d.placed.element.name, note: d.catalog.length ? `${d.catalog.length} kinds` : `${d.sections.length} chapters`, open: () => nav.open(`${DIV}${d.placed.key}`, i) })),
                 ...tree.back.map((x) => ({ label: x.placed.element.name, note: `${x.items.length} pages`, open: () => nav.open(`${SEC}${x.placed.key}`, i) })),
               ]} />
           {:else if id.startsWith(DIV)}
@@ -1025,7 +1034,7 @@
               contents={d
                 ? d.catalog.length
                   ? d.catalog.map((c) => ({ label: c.kind.plural, note: `${c.elements.length}`, open: () => nav.open(`${CAT}${c.kind.id}`, i) }))
-                  : d.sections.map((x) => ({ label: x.placed.element.name, note: `${x.items.filter((r) => r.type === 'rule').length} rules`, open: () => nav.open(`${SEC}${x.placed.key}`, i) }))
+                  : d.sections.map((x) => ({ label: x.placed.element.name, note: `${x.items.filter((r) => r.type === 'rule').length} sections`, open: () => nav.open(`${SEC}${x.placed.key}`, i) }))
                 : []} />
           {:else if id.startsWith(SEC)}
             {@const s = places.sections.get(keyIn(id))!}
@@ -1033,7 +1042,7 @@
               titleId={id}
               section={s}
               {inWorld}
-              place={(places.sectionIn.get(s.placed.key)?.placed.element.name ?? tree?.book.name ?? '') === s.placed.element.name ? 'Section' : `${places.sectionIn.get(s.placed.key)?.placed.element.name ?? tree?.book.name ?? ''} · Section`}
+              place={(places.sectionIn.get(s.placed.key)?.placed.element.name ?? tree?.book.name ?? '') === s.placed.element.name ? 'Chapter' : `${places.sectionIn.get(s.placed.key)?.placed.element.name ?? tree?.book.name ?? ''} · Chapter`}
               {engineName}
               {worldName}
               picture={shown(id, pictureFor(s.placed))}
@@ -1052,7 +1061,7 @@
               rule={r}
               worldPiece={game!.addOns.get(refOf(r.element)) ?? null}
               {inWorld}
-              place={[...new Set([sec && places.sectionIn.get(sec.placed.key)?.placed.element.name, sec?.placed.element.name ?? 'Rule'].filter(Boolean))].join(' · ')}
+              place={[...new Set([sec && places.sectionIn.get(sec.placed.key)?.placed.element.name, sec?.placed.element.name ?? 'Section'].filter(Boolean))].join(' · ')}
               {engineName}
               {worldName}
               picture={shown(id, pictureFor(r))}
@@ -1077,21 +1086,23 @@
                 .map(({ k, n }) => ({ label: k.plural, note: `${n}`, open: () => nav.open(`${KIND}${x.origin}:${k.id}`, i) }))} />
           {:else if id.startsWith(CAT)}
             {@const c = catalogOf(keyIn(id))!}
+            {@const trail = familyOf(keyIn(id))}
+            {@const familyTags = (trail ?? []).map((f) => f.tags[0]).filter(Boolean)}
             <GameKind
-              kind={c.kind}
+              kind={trail ? { ...c.kind, plural: [c.kind.plural, ...trail.map((f) => f.name)].join(' · ') } : c.kind}
               gathered={c.byLabel}
               icon={iconOf(c.kind.id)}
               onIcon={() => (pickingIcon = { label: c.kind.id, name: c.kind.plural })}
               where={tree?.book.name ?? worldName}
               {worldName}
-              elements={c.elements}
+              elements={trail ? membersOf(trail[trail.length - 1]) : c.elements}
               {engineName}
               onOpen={(key) => openElement(key, i)}
               onMenu={(e, key) => contextMenu.show(e, menuFor(`${EL}${key}`))}
               homes={inWorld && game?.engine && game.kinds.get(c.kind.id)?.origin === 'engine' ? [{ origin: 'world', name: worldName }, { origin: 'engine', name: engineName }] : []}
-              onNew={(name, home) => add((home as Origin | undefined) ?? bookOrigin ?? 'world', c.kind.id, name, i)}
+              onNew={(name, home) => add((home as Origin | undefined) ?? bookOrigin ?? 'world', c.kind.id, name, i, false, familyTags)}
               onSave={(p, next, base) => save(p, next, base)}
-              onNewHere={(name, home) => add((home as Origin | undefined) ?? bookOrigin ?? 'world', c.kind.id, name, i, true)} />
+              onNewHere={(name, home) => add((home as Origin | undefined) ?? bookOrigin ?? 'world', c.kind.id, name, i, true, familyTags)} />
           {:else if id.startsWith(KIND)}
             {@const [, origin, kindId] = id.split(':')}
             {@const kind = game!.kinds.get(kindId)!}
@@ -1158,7 +1169,7 @@
           </button>
         {/if}
         {#if !game.engine && !problem && choices.length}
-          <p class="hint">{worldName} has no game yet. Building it on an engine gives it that game's core rules, laid out as a book you add {worldName}'s own sections, rules, and aspects to.</p>
+          <p class="hint">{worldName} has no game yet. Building it on an engine gives it that game's core text, laid out as a book you add {worldName}'s own chapters, sections, and aspects to.</p>
           {#each choices as c (c.rel)}
             <button type="button" class="start" disabled={starting} onclick={() => startOn(c.rel)}>{starting ? 'Setting it up…' : `Build ${worldName}'s game on ${c.name}`}</button>
           {/each}
@@ -1175,7 +1186,7 @@
 
 {#if tagging}
   <Dialog title="Tags" action="Save" ready busy={tagBusy} problem={tagProblem} onSubmit={saveTags} onCancel={() => (tagging = null)}>
-    <p class="hint">The tags of “{tagging.element.name}”, with a comma between each. Tags say where a rule belongs and what it is.</p>
+    <p class="hint">The tags of “{tagging.element.name}”, with a comma between each. Tags say where a section belongs and what it is.</p>
     <!-- svelte-ignore a11y_autofocus -->
     <input class="tag-field" type="text" bind:value={tagText} aria-label="Tags" autocomplete="off" autofocus />
   </Dialog>

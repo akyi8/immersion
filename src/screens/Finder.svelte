@@ -139,8 +139,8 @@
           const kind = p.element.kind;
           if (SKIP.has(kind) || !p.element.name) continue;
           const from = p.origin === 'engine' ? 'Core' : p.origin === 'world' ? worldName : p.origin;
-          if (kind === 'module') out.push({ kind: 'Rule', name: p.element.name, detail: from, run: go(() => nav.openIn('game', `@rule:${p.key}`)) });
-          else if (kind === 'chapter') out.push({ kind: 'Section', name: p.element.name, detail: from, run: go(() => nav.openIn('game', `@sec:${p.key}`)) });
+          if (kind === 'module') out.push({ kind: 'Section', name: p.element.name, detail: from, run: go(() => nav.openIn('game', `@rule:${p.key}`)) });
+          else if (kind === 'chapter') out.push({ kind: 'Chapter', name: p.element.name, detail: from, run: go(() => nav.openIn('game', `@sec:${p.key}`)) });
           else out.push({ kind: loaded.kinds.get(kind)?.name ?? kind, name: p.element.name, detail: from, run: go(() => nav.openIn('game', `@el:${p.key}`)) });
         }
         gameItems = out;

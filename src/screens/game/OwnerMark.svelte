@@ -27,10 +27,10 @@
 {#if !inWorld || !owner}
   <CoreMark {engineName} />
 {:else if mine}
-  <span class="pill world" title="{worldName} owns this rule, so {worldName}'s text is the rule here. Give back, in the rule's menu, returns it to {engineName}.">{worldName}</span>
+  <span class="pill world" title="{worldName} owns this section, so {worldName}'s text is what prints here. Give back, in the section's menu, returns it to {engineName}.">{worldName}</span>
 {:else}
   <DropdownMenu.Root>
-    <DropdownMenu.Trigger class="owner-pill" title="{engineName} owns this rule. Open to hand it to {worldName}." aria-label="Owner: {engineName}. Change the owner of {rule.element.name}">
+    <DropdownMenu.Trigger class="owner-pill" title="{engineName} owns this section. Open to hand it to {worldName}." aria-label="Owner: {engineName}. Change the owner of {rule.element.name}">
       {engineName} <span aria-hidden="true">▾</span>
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
@@ -41,7 +41,7 @@
         </DropdownMenu.Item>
         <DropdownMenu.Item class="owner-item" onSelect={() => void owner.take(rule)}>
           <span class="tick" aria-hidden="true"></span>
-          <span><b>{worldName}</b><small>{worldName} takes this rule over, starting from {engineName}'s text. Changes to {engineName}'s text stop reaching it.</small></span>
+          <span><b>{worldName}</b><small>{worldName} takes this section over, starting from {engineName}'s text. Changes to {engineName}'s text stop reaching it.</small></span>
         </DropdownMenu.Item>
       </DropdownMenu.Content>
     </DropdownMenu.Portal>

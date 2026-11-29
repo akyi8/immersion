@@ -55,9 +55,9 @@
 
 <section class="rule">
   <div class="head">
-    <input class="name" type="text" bind:value={name} oninput={() => own.push(null)} onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} aria-label="Rule name" autocomplete="off" spellcheck="false" size={Math.max(4, name.length)} />
+    <input class="name" type="text" bind:value={name} oninput={() => own.push(null)} onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} aria-label="Section name" autocomplete="off" spellcheck="false" size={Math.max(4, name.length)} />
     {#if rule.origin === 'engine'}<OwnerMark {rule} worldPiece={item.worldPiece} {inWorld} {engineName} {worldName} />{/if}
-    <button type="button" class="alone" title="Open this rule alone" aria-label="Open {rule.element.name} alone" onclick={onOpen}>
+    <button type="button" class="alone" title="Open this section alone" aria-label="Open {rule.element.name} alone" onclick={onOpen}>
       <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M5.5 2.5 H2.5 V11.5 H11.5 V8.5 M8 2.5 H11.5 V6 M11.5 2.5 L6.5 7.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
     </button>
     {#if busy !== 'saved'}<span class="status">{said(busy)}</span>{/if}

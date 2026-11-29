@@ -125,8 +125,8 @@
       <input
         use:autofocus
         bind:value={name}
-        placeholder={type === 'rule' ? 'Name the rule' : 'Name the section'}
-        aria-label={type === 'rule' ? 'New rule name' : 'New section name'}
+        placeholder={type === 'rule' ? 'Name the section' : 'Name the chapter'}
+        aria-label={type === 'rule' ? 'New section name' : 'New chapter name'}
         onkeydown={(e) => e.key === 'Escape' && (adding = null)} />
     </form>
   {/if}
@@ -157,8 +157,8 @@
     <button type="button" class="twist" aria-label={expanded.has(key) ? 'Close' : 'Open'} onclick={() => toggle(key)}>{expanded.has(key) ? '▾' : '▸'}</button>
     <!-- A section is written on its own page, so its name opens the page and leaves its rules folded away (Cerys, November 21). The twist still shows them, to drag a rule to a new place. -->
     <button type="button" class="name" onclick={() => onOpen(`@sec:${key}`)}>{s.placed.element.name}</button>
-    {#if tree.origin === 'world' && s.placed.origin === 'world'}<span class="own" title="{worldName}'s own section">◆</span>{/if}
-    <button type="button" class="plus" title="Add a rule" aria-label="Add a rule to {s.placed.element.name}" onclick={() => startAdding('rule', key)}>+</button>
+    {#if tree.origin === 'world' && s.placed.origin === 'world'}<span class="own" title="{worldName}'s own chapter">◆</span>{/if}
+    <button type="button" class="plus" title="Add a section" aria-label="Add a section to {s.placed.element.name}" onclick={() => startAdding('rule', key)}>+</button>
   </div>
   {#if expanded.has(key)}
     {#each s.items as item, i (i)}
@@ -186,7 +186,7 @@
           }}>
           <button type="button" class="name" onclick={() => onOpen(`@rule:${rk}`)}>{item.placed.element.name}</button>
           {#if tree.origin === 'world' && item.placed.origin === 'world'}
-            <span class="own" title="{worldName}'s own rule">◆</span>
+            <span class="own" title="{worldName}'s own section">◆</span>
           {:else if item.worldPiece}
             <span class="own" title="With an example or clarification from {worldName}">+</span>
           {/if}
@@ -217,7 +217,7 @@
     <button type="button" class="twist" aria-label={expanded.has(key) ? 'Close' : 'Open'} onclick={() => toggle(key)}>{expanded.has(key) ? '▾' : '▸'}</button>
     <button type="button" class="name" onclick={() => (toggle(key, true), onOpen(`@div:${key}`))}>{d.placed.element.name}</button>
     {#if !d.catalog.length}
-      <button type="button" class="plus" title="Add a section" aria-label="Add a section to {d.placed.element.name}" onclick={() => startAdding('section', key)}>+</button>
+      <button type="button" class="plus" title="Add a chapter" aria-label="Add a chapter to {d.placed.element.name}" onclick={() => startAdding('section', key)}>+</button>
     {/if}
   </div>
   {#if expanded.has(key)}
@@ -239,22 +239,24 @@
       {#if expanded.has(ck)}
         <!-- A long list reads by family (Cerys, November 29): each of the kind's families is a folder of its own. -->
         {@const families = familiesOf(c.kind, c.elements, inPlay)}
-        {#snippet folders(list: Family[], under: string, depth: number)}
+        {#snippet folders(list: Family[], under: string, depth: number, path: string)}
           {#each list as f (f.id)}
             {@const fk = `${under}#${f.id}`}
-            <div class="row folder family" style="--depth: {depth}" role="treeitem" aria-selected="false" aria-expanded={expanded.has(fk)} tabindex="-1">
+            {@const page = `@cat:${path}#${f.id}`}
+            <!-- A family's name opens its own list, which can be shown as a sheet (Cerys, November 29). Other has no tag to open by. -->
+            <div class="row folder family" class:on={!!f.id && isOpen(page)} style="--depth: {depth}" role="treeitem" aria-selected={!!f.id && isOpen(page)} aria-expanded={expanded.has(fk)} tabindex="-1">
               <button type="button" class="twist" aria-label={expanded.has(fk) ? 'Close' : 'Open'} onclick={() => toggle(fk)}>{expanded.has(fk) ? '▾' : '▸'}</button>
-              <button type="button" class="name" onclick={() => toggle(fk)}>{f.name}</button>
+              <button type="button" class="name" onclick={() => (f.id ? (toggle(fk, true), onOpen(page)) : toggle(fk))}>{f.name}</button>
               <span class="n">{f.count}</span>
             </div>
             {#if expanded.has(fk)}
               {#each f.elements as p (p.key)}{@render leaf(p, depth + 1)}{/each}
-              {@render folders(f.families, fk, depth + 1)}
+              {@render folders(f.families, fk, depth + 1, `${path}#${f.id}`)}
             {/if}
           {/each}
         {/snippet}
         {#if families}
-          {@render folders(families, ck, 2)}
+          {@render folders(families, ck, 2, c.kind.id)}
         {:else}
           {#each c.elements as p (p.key)}{@render leaf(p, 2)}{/each}
         {/if}
@@ -268,7 +270,7 @@
   <div class="row top front" class:on={isOpen(`@front:${tree.origin}`)} style="--depth: 0" role="treeitem" aria-selected={isOpen(`@front:${tree.origin}`)} tabindex="-1">
     <button type="button" class="name" onclick={() => onOpen(`@front:${tree.origin}`)}>{tree.book.name}</button>
     <span class="n">title page</span>
-    {#if onAddTop}<button type="button" class="plus" title="Add a section at the top of the book, such as an introduction" aria-label="Add a section at the top of the book" onclick={() => startAdding('section', TOP)}>+</button>{/if}
+    {#if onAddTop}<button type="button" class="plus" title="Add a chapter at the top of the book, such as an introduction" aria-label="Add a chapter at the top of the book" onclick={() => startAdding('section', TOP)}>+</button>{/if}
   </div>
   <!-- The front and back matter sit at the top level, as folders of their own (Cerys, November 9). -->
   {#each tree.front as s (s.placed.key)}{@render section(s, null, 0, false)}{/each}

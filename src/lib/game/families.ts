@@ -6,6 +6,8 @@ export interface Family {
   /** What tells this family from the others in its list, or '' for Other. */
   id: string;
   name: string;
+  /** The tags that put an element in this family. A new element made in the family takes the first. */
+  tags: string[];
   /** The elements listed directly in the family, its lead first. */
   elements: Placed[];
   /** Families inside this one, such as the skillsets inside a proficiency. */
@@ -61,14 +63,30 @@ export function familiesOf(kind: Kind, elements: Placed[], all: Placed[] = eleme
     const families = named.map((f, i): Family => {
       const lead = (p: Placed) => (f.tags.includes(p.element.name.trim().toLowerCase()) || (leadTag && tagsOf(p).includes(leadTag)) ? 0 : 1);
       const ordered = buckets[i].map((p, n) => ({ p, n })).sort((a, b) => lead(a.p) - lead(b.p) || a.n - b.n).map((x) => x.p);
-      if (!inner) return { id: f.tags.join('+'), name: f.name, elements: ordered, families: [], count: ordered.length };
+      if (!inner) return { id: f.tags.join('+'), name: f.name, tags: f.tags, elements: ordered, families: [], count: ordered.length };
       // The family's own lead stays above the families inside it.
       const leads = ordered.filter((p) => lead(p) === 0);
       const within = sort(inner, ordered.filter((p) => lead(p) !== 0), null);
-      return { id: f.tags.join('+'), name: f.name, elements: [...leads, ...within.rest], families: within.families, count: ordered.length };
+      return { id: f.tags.join('+'), name: f.name, tags: f.tags, elements: [...leads, ...within.rest], families: within.families, count: ordered.length };
     });
     return { families: families.filter((f) => f.count > 0), rest };
   };
   const { families, rest } = sort(kind.families, elements, kind.subfamilies ?? null);
-  return rest.length ? [...families, { id: '', name: 'Other', elements: rest, families: [], count: rest.length }] : families;
+  return rest.length ? [...families, { id: '', name: 'Other', tags: [], elements: rest, families: [], count: rest.length }] : families;
+}
+
+/** Every element in a family, its own first and then each family inside it, in order. */
+export const membersOf = (f: Family): Placed[] => [...f.elements, ...f.families.flatMap(membersOf)];
+
+/** The family at a path of ids, such as Physical and then Athlete, with the families walked to reach it. */
+export function familyAt(families: Family[] | null, path: string[]): Family[] | null {
+  const trail: Family[] = [];
+  let list = families ?? [];
+  for (const id of path) {
+    const next = list.find((f) => f.id === id);
+    if (!next) return null;
+    trail.push(next);
+    list = next.families;
+  }
+  return trail.length ? trail : null;
 }

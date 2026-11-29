@@ -361,7 +361,7 @@ games/example-engine/
       when-to-roll.png      the rule's header picture
 ```
 
-A world points at its engine with `engine: games/example-engine` in its `world.md`. The app writes that line when a world's game is started from the Game module, and then lays out the world's first book over the engine's: a division of the world's own for each of the engine's, with the same name, front page, and sections, each section written as `engine:chapter/<id>`, and sections of the world's own for the front and back matter that list the engine's pages. Nothing in the engine folder is changed. While the world is open, the app reads and writes the engine folder beside it, and Git sync carries the engine's changes in the same commit as the world's.
+A world points at its engine with `engine: games/example-engine` in its `world.md`. The app writes that line when a world's game is started from the Game module, and then lays out the world's first book over the engine's: a division of the world's own for each of the engine's, with the same name, front page, and chapters, each chapter written as `engine:chapter/<id>`, and chapters of the world's own for the front and back matter that list the engine's pages. Nothing in the engine folder is changed. While the world is open, the app reads and writes the engine folder beside it, and Git sync carries the engine's changes in the same commit as the world's.
 
 ### A world's game folder
 
@@ -444,7 +444,7 @@ burned: Rusted to the handle.
 A dock knife with a cork grip, so it floats.
 ```
 
-- **The header is the card and the body is the page**, for a kind that lists `flavor` among its fields, as an aspect's kind does. The header then holds what is printed on the aspect's card, its `flavor` line included. The body is the aspect's page in the book: ordinary markdown that says at length what the card says in brief, with an example under a heading such as `## Example`. Such a kind's `layout` names the body `body`, and its `body:` line says what the form calls it, such as `Page`. A kind that does not list `flavor` as a field keeps the older shape, where the body is the flavor and the layout names it `flavor`. A rule, a section, and a division are of that older shape: their body is their text.
+- **The header is the card and the body is the page**, for a kind that lists `flavor` among its fields, as an aspect's kind does. The header then holds what is printed on the aspect's card, its `flavor` line included. The body is the aspect's page in the book: ordinary markdown that says at length what the card says in brief, with an example under a heading such as `## Example`. Such a kind's `layout` names the body `body`, and its `body:` line says what the form calls it, such as `Page`. A kind that does not list `flavor` as a field keeps the older shape, where the body is the flavor and the layout names it `flavor`. A section, a chapter, and a division are of that older shape: their body is their text.
 - `name` and `kind` name the element and its kind. The file's name, without `.md`, is its id, and it stays the same when the element is renamed.
 - `summary` is one line saying what the element is, shown on its hover card. An element without one shows its `reminder`, when its kind has that field, as a keyword does, and otherwise the first sentence of its body or of its first rule. A `full_rule` field is shown on the card as where the full rule is written.
 - An aspect's card is drawn from its header and never from its body. An aspect is an element whose kind lists `flavor` among its fields. The lit face reads `prerequisite`, `flavor`, `rules`, and `consequences`. The darkened face reads `darkened_flavor`, `darkened_rules`, `darkened_consequences`, and `recovery`. A field the kind does not have is left off the card, and so is any other field. The tags show on both faces without the kind's own tag, and a tag that is the name of an element labelled `keyword`, in any case, leads to that keyword. The card's size and type size are fixed by the app, so nothing in the files sets them.
@@ -458,19 +458,19 @@ One set of rules covers the three kinds of name a game's text can link, and each
 
 - **A wiki name** is a proper noun. It links where it is written with its capitals. An alias written all in lowercase links in any case.
 - **An aspect** is the name of an ability, which is a proper noun too. It links where it is written with its capitals, so an aspect named Tell does not link "tells you who". A one-word aspect that opens a sentence stays plain, unless it is written in bold or italics there.
-- **A mechanic** is a concept. It links however it is written, so "burned" in a rule links the keyword Burned.
+- **A mechanic** is a concept. It links however it is written, so "burned" in a section links the keyword Burned.
 
-Which of the three an element is comes from its labels, described under "Labels" below. An element is a mechanic when it carries the label `keyword`, either in its `tags:` or as its kind. An element that also carries the label `aspect` is an aspect. An element with neither label links as an aspect does. Every name also links in its plural, and a name written as a plural links in its singular: Storm Lamp links "Storm Lamps", and Property links "properties". The names of divisions, sections, and rules never link.
+Which of the three an element is comes from its labels, described under "Labels" below. An element is a mechanic when it carries the label `keyword`, either in its `tags:` or as its kind. An element that also carries the label `aspect` is an aspect. An element with neither label links as an aspect does. Every name also links in its plural, and a name written as a plural links in its singular: Storm Lamp links "Storm Lamps", and Property links "properties". The names of divisions, chapters, and sections never link.
 
-In game text a word that is both a game term and a wiki name links to the game term, so "Arts" in a rule is the keyword and not the plural of a person called Art. Which names link depends on where the text is. The wiki, the stories, and the boards link wiki names alone. A world's game text links all three. The base engine's text links the engine's own aspects and mechanics.
+In game text a word that is both a game term and a wiki name links to the game term, so "Arts" in a section is the keyword and not the plural of a person called Art. Which names link depends on where the text is. The wiki, the stories, and the boards link wiki names alone. A world's game text links all three. The base engine's text links the engine's own aspects and mechanics.
 
 ### A world's book follows the base game's
 
-A world's book is the base game's book with the world's own parts laid over it. The base game's divisions, sections, and front and back matter stand in the base game's order under the base game's names. A division or a section added to the base game shows in every world built on it, and one removed from the base game leaves every world.
+A world's book is the base game's book with the world's own parts laid over it. The base game's divisions, chapters, and front and back matter stand in the base game's order under the base game's names. A division or a chapter added to the base game shows in every world built on it, and one removed from the base game leaves every world.
 
-A part of the base game and a file of the world's with the same id are one part. `elements/division/the-protagonist.md` in the world's game folder is the world's side of the base game's `division/the-protagonist`: it holds the sections the world adds to that division, and its body is the world's own front page for it, shown when it has one. The world's file never renames the division.
+A part of the base game and a file of the world's with the same id are one part. `elements/division/the-protagonist.md` in the world's game folder is the world's side of the base game's `division/the-protagonist`: it holds the chapters the world adds to that division, and its body is the world's own front page for it, shown when it has one. The world's file never renames the division.
 
-The world's own parts keep the number they hold in the world's list. A world's division file lists the whole division as the world saw it, the base game's sections and its own:
+The world's own parts keep the number they hold in the world's list. A world's division file lists the whole division as the world saw it, the base game's chapters and its own:
 
 ```yaml
 sections:
@@ -480,9 +480,9 @@ sections:
   - engine:chapter/growing
 ```
 
-The app reads only the world's own entries from that list, and each one's place in it. `chapter/the-tides` is third, so it stands third in the division whatever the base game does around it. The `engine:` entries are kept so the numbers stay true, and the app writes the list afresh whenever a section is added or moved in the world's book. The same holds for the divisions in a world's `book.md`, for its `front_matter` and `back_matter`, and for the rules in a front or back matter section the world shares with the base game.
+The app reads only the world's own entries from that list, and each one's place in it. `chapter/the-tides` is third, so it stands third in the division whatever the base game does around it. The `engine:` entries are kept so the numbers stay true, and the app writes the list afresh whenever a chapter is added or moved in the world's book. The same holds for the divisions in a world's `book.md`, for its `front_matter` and `back_matter`, and for the sections in a front or back matter chapter the world shares with the base game.
 
-A world cannot leave out a part of the base game. A division with no sections is shown with none.
+A world cannot leave out a part of the base game. A division with no chapters is shown with none.
 
 ### Labels
 
@@ -513,7 +513,7 @@ When an element's labels disagree about linking, the strictest wins: `never` ove
 
 ### The book
 
-A game's rulebook is a book of divisions, rule sections, and rules. The book has a title page and is split into divisions, such as The Protagonist and The Narrator, and each division has a front page of its own. A division holds rule sections, and each section holds its rules in order. A rule is where the text lives: it prints under its own heading, and any subheadings inside its text are written as `###`.
+A game's rulebook is a book of divisions, chapters, and sections. The app's words are division, chapter, and section. The files keep their older names: a chapter is an element of kind `chapter`, and a section is an element of kind `module`. Until November 29, 2026 the app called a chapter a section and a section a rule. The book has a title page and is split into divisions, such as The Protagonist and The Narrator, and each division has a front page of its own. A division holds chapters, and each chapter holds its sections in order. A section is where the text lives: it prints under its own heading, and any subheadings inside its text are written as `###`.
 
 The engine can have a `book.md`, which is the base game's book, and a world's game folder can have one, which is that world's book. In a world, the Game sidebar shows the world's book, and the base game's book opens from a link at the foot of the tree. `book.md` is the book's title page, and its header names the book and lists its divisions in order:
 
@@ -544,20 +544,20 @@ A world's title page also names the engine the game is built on, taken from the 
 
 A book prints its title page, then its front matter, then its divisions. An introduction is therefore a page of the front matter, usually its last. Text in the body of `book.md` is left from before the title page, when the body was the book's front page and printed ahead of the front matter. The app still shows that text on the title page and offers to move it into the front matter as a page named Introduction.
 
-A book can also list front matter and back matter, each a list of rule sections that sit before and after the divisions, such as the license, the copyright page, and the safety page:
+A book can also list front matter and back matter, each a list of chapters that sit before and after the divisions, such as the license, the copyright page, and the safety page:
 
 ```yaml
 front_matter: [ chapter/front-matter ]
 back_matter: [ chapter/back-matter ]
 ```
 
-A section that stands at the top of the book, after the notices and before the first division, is listed with the front matter too, such as an introduction. Its header says `links: yes`, which means it is written like any other section and links names, where the notices of the front matter and the back matter link nothing. The app adds such a section from the + beside the book's name in the tree.
+A chapter that stands at the top of the book, after the notices and before the first division, is listed with the front matter too, such as an introduction. Its header says `links: yes`, which means it is written like any other chapter and links names, where the notices of the front matter and the back matter link nothing. The app adds such a chapter from the + beside the book's name in the tree.
 
-Each book lists its own, so a world's front matter is a section of the world's own. It can still print the engine's pages, each with what the world adds after it, and a page that belongs to one book alone sits only in that book's front matter.
+Each book lists its own, so a world's front matter is a chapter of the world's own. It can still print the engine's pages, each with what the world adds after it, and a page that belongs to one book alone sits only in that book's front matter.
 
 A reference names an element by `engine:` or `world:`, then its kind and id, such as `engine:chapter/taking-risks`. A reference without `engine:` or `world:` points into the folder of the file that names it, so a world's `book.md` names the world's own divisions.
 
-A division is an element of kind `division`. Its body is its front page, and its `sections` list its rule sections in order. A division with a `catalog` lists elements instead, so the book's aspects print as lists. The `catalog` names labels. A kind is a label, so `gear` lists every piece of gear. A tag is a label too, so `tool` lists every element tagged `tool`, whatever its kind, and an element can appear in more than one list. A list by a tag shows its elements and adds none, because a new element needs a kind:
+A division is an element of kind `division`. Its body is its front page, and its `sections` list its chapters in order. A division with a `catalog` lists elements instead, so the book's aspects print as lists. The `catalog` names labels. A kind is a label, so `gear` lists every piece of gear. A tag is a label too, so `tool` lists every element tagged `tool`, whatever its kind, and an element can appear in more than one list. A list by a tag shows its elements and adds none, because a new element needs a kind:
 
 ```markdown
 ---
@@ -581,7 +581,7 @@ catalog: [ need, gear, vendor ]
 ---
 ```
 
-A rule section is an element of kind `chapter`. Its body is the section's introduction, and its `items` list its rules in order. A line written as `heading:` and its text is a divider between groups of rules:
+A chapter is an element of kind `chapter`. Its body is the chapter's introduction, and its `items` list its sections in order. A line written as `heading:` and its text is a divider between groups of sections:
 
 ```markdown
 ---
@@ -596,7 +596,7 @@ items:
 When a protagonist tries something uncertain, the dice decide.
 ```
 
-A rule is an element of kind `module`, and its body is its text. An engine's rule is a core rule, which every game built on the engine prints. A world never changes a core rule's text. It adds its examples and clarifications after a core rule, with an element of kind `add-on` in `elements/add-on/`, whose `extends` names the rule it belongs to. What the world adds prints after the core text, and the app shows it under the words "In" and the world's name:
+A section is an element of kind `module`, and its body is its text. An engine's section is a core section, which every game built on the engine prints. A world never changes a core section's text. It adds its examples and clarifications after a core section, with an element of kind `add-on` in `elements/add-on/`, whose `extends` names the section it belongs to. What the world adds prints after the core text, and the app shows it under the words "In" and the world's name:
 
 ```markdown
 ---
@@ -609,7 +609,7 @@ extends: module/when-to-roll
 *Wren wants to cross the pier in the fog. The narrator calls for a roll, because the guard is listening.*
 ```
 
-Every rule has one owner: the engine, or a world that has taken the rule over. A world owns a core rule when its add-on for the rule carries `owns: yes`:
+Every section has one owner: the engine, or a world that has taken the section over. A world owns a core section when its add-on for the section carries `owns: yes`:
 
 ```markdown
 ---
@@ -623,9 +623,9 @@ owns: yes
 Wren Okafor, read top to bottom.
 ```
 
-For a rule the world owns, the world's text is the rule in that world. It prints in place of the engine's text, not after it, and a change to the engine's text does not reach it. The engine keeps the rule's name and its place in the book, and the engine's own book always prints the engine's text. The app sets the line when the writer hands a rule to the world from the owner pill beside the rule's name, and it starts the world's text as a copy of the engine's, followed by what the world had already added after the rule. Archiving the add-on returns the rule to the engine. An add-on without the line adds to the engine's rule, as described above. The earlier `each_world:` line on an engine's rule is no longer read.
+For a section the world owns, the world's text is the section in that world. It prints in place of the engine's text, not after it, and a change to the engine's text does not reach it. The engine keeps the section's name and its place in the book, and the engine's own book always prints the engine's text. The app sets the line when the writer hands a section to the world from the owner pill beside the section's name, and it starts the world's text as a copy of the engine's, followed by what the world had already added after the section. Archiving the add-on returns the section to the engine. An add-on without the line adds to the engine's section, as described above. The earlier `each_world:` line on an engine's section is no longer read.
 
-A world can give a core rule or a core section its own title. The title is the `name` of the world's add-on for that part, whenever it differs from the engine's name. A core section's add-on is the file `elements/add-on/chapter-<id>.md` and extends `chapter/<id>`:
+A world can give a core section or a core chapter its own title. The title is the `name` of the world's add-on for that part, whenever it differs from the engine's name. A core chapter's add-on is the file `elements/add-on/chapter-<id>.md` and extends `chapter/<id>`:
 
 ```markdown
 ---
@@ -636,13 +636,13 @@ extends: chapter/welcome
 ---
 ```
 
-The world's book shows the world's title in its tree, on the section's page, and over the rule. The engine's files and the engine's own book keep the engine's name. The app writes the title when a core rule or section is renamed in a world's book. An add-on with the same name as the engine's part gives no title.
+The world's book shows the world's title in its tree, on the chapter's page, and over the section. The engine's files and the engine's own book keep the engine's name. The app writes the title when a core section or chapter is renamed in a world's book. An add-on with the same name as the engine's part gives no title.
 
-The app creates the add-on the first time the writer types under a core rule's "In" and the world's name. An add-on with no text is read as none. Only a rule takes an add-on. A section's introduction and a division's front page are the engine's text alone, and an add-on that names one of them is not read. A rule of the world's own has no add-on, because all of its text is already the world's. A world's own rule goes only into the world's own sections, and a world's own section only into the world's divisions, so the engine's book never names something one world alone has.
+The app creates the add-on the first time the writer types under a core section's "In" and the world's name. An add-on with no text is read as none. Only a section takes an add-on. A chapter's introduction and a division's front page are the engine's text alone, and an add-on that names one of them is not read. A section of the world's own has no add-on, because all of its text is already the world's. A world's own section goes only into the world's own chapters, and a world's own chapter only into the world's divisions, so the engine's book never names something one world alone has.
 
-Any page of the book can carry a header picture: the title page, a division, a section, or a rule. The picture is a JPEG, PNG, or WebP file beside the element's file with the same name, such as `elements/module/when-to-roll.png`, or `book.png` beside `book.md`. The page's header remembers how the picture is framed in `banner_frame:`, as a wiki entry does. In a world's book, a core rule can carry the world's own picture beside its add-on, which shows instead of the core picture.
+Any page of the book can carry a header picture: the title page, a division, a chapter, or a section. The picture is a JPEG, PNG, or WebP file beside the element's file with the same name, such as `elements/module/when-to-roll.png`, or `book.png` beside `book.md`. The page's header remembers how the picture is framed in `banner_frame:`, as a wiki entry does. In a world's book, a core section can carry the world's own picture beside its add-on, which shows instead of the core picture.
 
-A kind's shape file can name its body with `body:`, such as `body: Text` for rules or `body: Front page` for divisions. The form shows that name above the body instead of Flavor.
+A kind's shape file can name its body with `body:`, such as `body: Text` for sections or `body: Front page` for divisions. The form shows that name above the body instead of Flavor.
 
 ### Expansions
 
@@ -659,13 +659,13 @@ harrowgate/game/expansions/
 
 An expansion's elements have the expansion's folder name as their origin, so a reference to one is written `fogbound:gear/dark-lantern`, and two expansions can each have an element with the same id. An expansion's gear, vendors, and other aspects appear in the world book's catalog lists, marked with the expansion's name. The engine's base game never shows them.
 
-An expansion adds elements of its own and never adds to a rule of another book, so it has no add-ons. An `add-on` file found in an expansion's folder is not read.
+An expansion adds elements of its own and never adds to a section of another book, so it has no add-ons. An `add-on` file found in an expansion's folder is not read.
 
 An element of the world's own can move into one of its expansions, or back, with Belongs to in its form. The app moves the file and its picture. The folder names `engine`, `world`, and `heading` cannot name an expansion.
 
 ### Archived elements
 
-Archiving an element in the app moves its file from `elements/<kind>/` to `archive/elements/<kind>/` in the same game folder, with its picture, and removes it from every list that named it: a section's `items`, a division's `sections`, and a book's `front_matter`, `back_matter`, `divisions`, and `chapters`. The archived file's header gains `archived_from`, a list of where it stood, each with the element or book it was listed `in`, the `list` it was in, and the reference that came after it as `before`. The app does not read the `archive` folder. Moving a file back and adding its reference to a list restores it.
+Archiving an element in the app moves its file from `elements/<kind>/` to `archive/elements/<kind>/` in the same game folder, with its picture, and removes it from every list that named it: a chapter's `items`, a division's `sections`, and a book's `front_matter`, `back_matter`, `divisions`, and `chapters`. The archived file's header gains `archived_from`, a list of where it stood, each with the element or book it was listed `in`, the `list` it was in, and the reference that came after it as `before`. The app does not read the `archive` folder. Moving a file back and adding its reference to a list restores it.
 
 ### Setting aside and reskinning
 
