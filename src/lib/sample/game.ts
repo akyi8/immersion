@@ -11,6 +11,7 @@ export function sampleEngine(): MemoryFs {
     'engine.md': '---\nname: Example Engine\n---\n\n# Example Engine\n\nA small invented engine for trying the Game module.\n',
     'kinds/gear.md': `---
 name: Gear
+families: [ tool, weapon ]
 fields:
   - { key: prerequisite, label: Prerequisite, type: line }
   - { key: flavor, label: Flavor, type: text }

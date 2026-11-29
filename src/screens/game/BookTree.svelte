@@ -2,7 +2,8 @@
   // ICONS TRIAL
   import Icon from '../Icon.svelte';
   import { keep, keepWord, kept, word } from '../../lib/prefs';
-  import type { BookTree, DivisionNode, SectionNode } from '../../lib/game/game';
+  import type { BookTree, DivisionNode, Placed, SectionNode } from '../../lib/game/game';
+  import { familiesOf } from '../../lib/game/families';
 
   /**
    * A game's book as a tree (Cerys, November 9). The divisions are folders and each
@@ -225,14 +226,31 @@
         <button type="button" class="name" onclick={() => (toggle(ck, true), onOpen(`@cat:${c.kind.id}`))}><Icon name={iconOf(c.kind.id)} />{c.kind.plural}</button>
         <span class="n">{c.elements.length}</span>
       </div>
+      {#snippet leaf(p: Placed, depth: number)}
+        <div class="row leaf" class:on={isOpen(`@el:${p.key}`)} style="--depth: {depth}" role="treeitem" aria-selected={isOpen(`@el:${p.key}`)} tabindex="-1" oncontextmenu={(e) => onMenu?.(e, `@el:${p.key}`)}>
+          <button type="button" class="name" onclick={() => onOpen(`@el:${p.key}`)}><Icon name={iconOf(p.element.kind, c.kind.id)} />{p.element.name}</button>
+          {#if tree.origin === 'world' && p.origin === 'world'}<span class="own" title="{worldName}'s own">◆</span>
+          {:else if p.origin !== 'engine'}<span class="n" title="From the {names(p.origin)} expansion">{names(p.origin)}</span>{/if}
+        </div>
+      {/snippet}
       {#if expanded.has(ck)}
-        {#each c.elements as p (p.key)}
-          <div class="row leaf" class:on={isOpen(`@el:${p.key}`)} style="--depth: 2" role="treeitem" aria-selected={isOpen(`@el:${p.key}`)} tabindex="-1" oncontextmenu={(e) => onMenu?.(e, `@el:${p.key}`)}>
-            <button type="button" class="name" onclick={() => onOpen(`@el:${p.key}`)}><Icon name={iconOf(p.element.kind, c.kind.id)} />{p.element.name}</button>
-            {#if tree.origin === 'world' && p.origin === 'world'}<span class="own" title="{worldName}'s own">◆</span>
-            {:else if p.origin !== 'engine'}<span class="n" title="From the {names(p.origin)} expansion">{names(p.origin)}</span>{/if}
-          </div>
-        {/each}
+        <!-- A long list reads by family (Cerys, November 29): each of the kind's families is a folder of its own. -->
+        {@const families = familiesOf(c.kind, c.elements)}
+        {#if families}
+          {#each families as f (f.tag)}
+            {@const fk = `${ck}#${f.tag}`}
+            <div class="row folder family" style="--depth: 2" role="treeitem" aria-selected="false" aria-expanded={expanded.has(fk)} tabindex="-1">
+              <button type="button" class="twist" aria-label={expanded.has(fk) ? 'Close' : 'Open'} onclick={() => toggle(fk)}>{expanded.has(fk) ? '▾' : '▸'}</button>
+              <button type="button" class="name" onclick={() => toggle(fk)}>{f.name}</button>
+              <span class="n">{f.elements.length}</span>
+            </div>
+            {#if expanded.has(fk)}
+              {#each f.elements as p (p.key)}{@render leaf(p, 3)}{/each}
+            {/if}
+          {/each}
+        {:else}
+          {#each c.elements as p (p.key)}{@render leaf(p, 2)}{/each}
+        {/if}
       {/if}
     {/each}
     {@render adder('section', key, 1)}

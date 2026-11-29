@@ -407,6 +407,15 @@ What a protagonist carries.
 
 A field's type decides how the app edits it. A `line` field is one line, a `text` field is a paragraph, and a `list` field holds one item a line, such as an element's rules. The `layout` places the element's flavor, its body text, among its fields. The body of the shape file says what the kind is.
 
+A kind with a long list can sort it into families. Two lines in the kind's file do it:
+
+```markdown
+families: [ tool, weapon, armor ]
+family_lead: frame
+```
+
+`families` names the tags that are families, in the order they are listed. In the Game sidebar the kind's list then opens to one folder for each family, and an element sits in the first family whose tag it carries. Elements with none of the tags are listed under Other. `family_lead` is optional: an element with that tag comes first in its family. No list of a family's members is kept anywhere, so tagging an element is all it takes to place it.
+
 ### Elements
 
 An element's structured fields live in its header, and its flavor text is its body:

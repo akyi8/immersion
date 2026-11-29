@@ -36,6 +36,14 @@ export interface Kind {
   about: string;
   /** What an element's body is called in the form, such as Text for a module. Flavor when unsaid. */
   body?: string;
+  /**
+   * The tags that sort this kind's elements into families in the sidebar, in order (Cerys,
+   * November 29), such as the controller types of chrome. An element joins the first
+   * family whose tag it carries.
+   */
+  families?: string[];
+  /** A tag that puts an element first in its family, such as `controller`. */
+  familyLead?: string;
 }
 
 /**
@@ -161,6 +169,9 @@ export function readKind(id: string, source: string): Kind {
   if (paged && !layout.includes('body')) layout.push('body');
   const kind: Kind = { id, name, plural: text(header.plural) || name, fields, layout, about: body.trim() };
   if (text(header.body)) kind.body = text(header.body);
+  const families = (Array.isArray(header.families) ? header.families : []).map((f) => text(f).toLowerCase()).filter(Boolean);
+  if (families.length) kind.families = [...new Set(families)];
+  if (text(header.family_lead)) kind.familyLead = text(header.family_lead).toLowerCase();
   return kind;
 }
 
@@ -181,6 +192,12 @@ export function writeKind(k: Kind): string {
   layout.flow = true;
   doc.set('layout', layout);
   if (k.body) doc.set('body', k.body);
+  if (k.families?.length) {
+    const families = doc.createNode(k.families);
+    families.flow = true;
+    doc.set('families', families);
+  }
+  if (k.familyLead) doc.set('family_lead', k.familyLead);
   return `---\n${doc.toString({ lineWidth: 0 }).trim()}\n---\n${k.about ? `\n${k.about}\n` : ''}`;
 }
 
