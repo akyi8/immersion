@@ -3,7 +3,7 @@
   import Icon from '../Icon.svelte';
   import { keep, keepWord, kept, word } from '../../lib/prefs';
   import type { BookTree, DivisionNode, Placed, SectionNode } from '../../lib/game/game';
-  import { familiesOf } from '../../lib/game/families';
+  import { familiesOf, type Family } from '../../lib/game/families';
 
   /**
    * A game's book as a tree (Cerys, November 9). The divisions are folders and each
@@ -58,6 +58,9 @@
     return was.filter((k) => !k.includes('chapter/'));
   };
   let expanded = $state<Set<string>>(new Set(remembered()));
+  // Every aspect the book lists, which is where families named for elements are read from.
+  const inPlay = $derived(tree.divisions.flatMap((d) => d.catalog.flatMap((c) => c.elements)));
+
   function toggle(key: string, to?: boolean) {
     const next = new Set(expanded);
     if (to ?? !next.has(key)) next.add(key);
@@ -235,19 +238,23 @@
       {/snippet}
       {#if expanded.has(ck)}
         <!-- A long list reads by family (Cerys, November 29): each of the kind's families is a folder of its own. -->
-        {@const families = familiesOf(c.kind, c.elements)}
-        {#if families}
-          {#each families as f (f.tag)}
-            {@const fk = `${ck}#${f.tag}`}
-            <div class="row folder family" style="--depth: 2" role="treeitem" aria-selected="false" aria-expanded={expanded.has(fk)} tabindex="-1">
+        {@const families = familiesOf(c.kind, c.elements, inPlay)}
+        {#snippet folders(list: Family[], under: string, depth: number)}
+          {#each list as f (f.id)}
+            {@const fk = `${under}#${f.id}`}
+            <div class="row folder family" style="--depth: {depth}" role="treeitem" aria-selected="false" aria-expanded={expanded.has(fk)} tabindex="-1">
               <button type="button" class="twist" aria-label={expanded.has(fk) ? 'Close' : 'Open'} onclick={() => toggle(fk)}>{expanded.has(fk) ? '▾' : '▸'}</button>
               <button type="button" class="name" onclick={() => toggle(fk)}>{f.name}</button>
-              <span class="n">{f.elements.length}</span>
+              <span class="n">{f.count}</span>
             </div>
             {#if expanded.has(fk)}
-              {#each f.elements as p (p.key)}{@render leaf(p, 3)}{/each}
+              {#each f.elements as p (p.key)}{@render leaf(p, depth + 1)}{/each}
+              {@render folders(f.families, fk, depth + 1)}
             {/if}
           {/each}
+        {/snippet}
+        {#if families}
+          {@render folders(families, ck, 2)}
         {:else}
           {#each c.elements as p (p.key)}{@render leaf(p, 2)}{/each}
         {/if}

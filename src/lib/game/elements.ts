@@ -1,4 +1,4 @@
-import { Document, parseDocument } from 'yaml';
+import { Document, parseDocument, type YAMLMap } from 'yaml';
 import { splitHeader, withHeader } from '../world.ts';
 
 /**
@@ -24,6 +24,19 @@ export interface Field {
   hint?: string;
 }
 
+/** One family a kind names: a tag, or several tags gathered under one name. */
+export interface FamilySpec {
+  name: string;
+  tags: string[];
+}
+
+/**
+ * A kind's families: a list the kind's file spells out, or `from`, which reads them off
+ * the game, as `kind/tag`: one family for each element of that kind carrying that tag,
+ * named for the element. `training/skillset` makes a family of every skillset.
+ */
+export type FamilyRule = { list: FamilySpec[] } | { from: string };
+
 export interface Kind {
   id: string;
   name: string;
@@ -37,11 +50,12 @@ export interface Kind {
   /** What an element's body is called in the form, such as Text for a module. Flavor when unsaid. */
   body?: string;
   /**
-   * The tags that sort this kind's elements into families in the sidebar, in order (Cerys,
-   * November 29), such as the controller types of chrome. An element joins the first
-   * family whose tag it carries.
+   * How this kind's elements sort into families in the sidebar (Cerys, November 29), such
+   * as the controller types of chrome. An element joins the first family whose tag it carries.
    */
-  families?: string[];
+  families?: FamilyRule;
+  /** Families inside each family, such as the skillsets inside a proficiency. */
+  subfamilies?: FamilyRule;
   /** A tag that puts an element first in its family, such as `controller`. */
   familyLead?: string;
 }
@@ -169,10 +183,40 @@ export function readKind(id: string, source: string): Kind {
   if (paged && !layout.includes('body')) layout.push('body');
   const kind: Kind = { id, name, plural: text(header.plural) || name, fields, layout, about: body.trim() };
   if (text(header.body)) kind.body = text(header.body);
-  const families = (Array.isArray(header.families) ? header.families : []).map((f) => text(f).toLowerCase()).filter(Boolean);
-  if (families.length) kind.families = [...new Set(families)];
+  const families = readFamilies(header.families);
+  if (families) kind.families = families;
+  const subfamilies = readFamilies(header.subfamilies);
+  if (subfamilies) kind.subfamilies = subfamilies;
   if (text(header.family_lead)) kind.familyLead = text(header.family_lead).toLowerCase();
   return kind;
+}
+
+/** A tag as a heading: `inner layer` reads as Inner Layer. */
+const asHeading = (tag: string) => tag.replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
+
+function readFamilies(value: unknown): FamilyRule | null {
+  if (typeof value === 'string') return /^[^/\s]+\/.+$/.test(value.trim()) ? { from: value.trim().toLowerCase() } : null;
+  if (!Array.isArray(value)) return null;
+  const list: FamilySpec[] = [];
+  for (const f of value) {
+    if (typeof f === 'string' && f.trim()) list.push({ name: asHeading(f.trim()), tags: [f.trim().toLowerCase()] });
+    else if (f && typeof f === 'object') {
+      const r = f as Record<string, unknown>;
+      const tags = (Array.isArray(r.tags) ? r.tags : []).map((t) => text(t).toLowerCase()).filter(Boolean);
+      if (tags.length) list.push({ name: text(r.name) || tags.map(asHeading).join(' and '), tags });
+    }
+  }
+  return list.length ? { list } : null;
+}
+
+function writeFamilies(doc: Document, rule: FamilyRule) {
+  if ('from' in rule) return rule.from;
+  return rule.list.map((f) => {
+    if (f.tags.length === 1 && f.name === asHeading(f.tags[0])) return f.tags[0];
+    const node = doc.createNode({ name: f.name, tags: f.tags }) as YAMLMap;
+    node.flow = true;
+    return node;
+  });
 }
 
 /** Writes a kind's shape file. */
@@ -192,10 +236,16 @@ export function writeKind(k: Kind): string {
   layout.flow = true;
   doc.set('layout', layout);
   if (k.body) doc.set('body', k.body);
-  if (k.families?.length) {
-    const families = doc.createNode(k.families);
-    families.flow = true;
-    doc.set('families', families);
+  for (const key of ['families', 'subfamilies'] as const) {
+    const rule = k[key];
+    if (!rule) continue;
+    const written = writeFamilies(doc, rule);
+    if (typeof written === 'string') doc.set(key, written);
+    else {
+      const node = doc.createNode(written);
+      node.flow = true;
+      doc.set(key, node);
+    }
   }
   if (k.familyLead) doc.set('family_lead', k.familyLead);
   return `---\n${doc.toString({ lineWidth: 0 }).trim()}\n---\n${k.about ? `\n${k.about}\n` : ''}`;

@@ -416,6 +416,15 @@ family_lead: frame
 
 `families` names the tags that are families, in the order they are listed. In the Game sidebar the kind's list then opens to one folder for each family, and an element sits in the first family whose tag it carries. Elements with none of the tags are listed under Other. `family_lead` is optional: an element with that tag comes first in its family. No list of a family's members is kept anywhere, so tagging an element is all it takes to place it.
 
+A family can gather several tags under one name, and a kind can sort each family once more into the families inside it:
+
+```markdown
+families: [ { name: "Light and Line", tags: [ lamp, rope ] }, weapon ]
+subfamilies: gear/craft
+```
+
+Either line can be a list, as above, or one `kind/tag`, which reads the families off the game: one family for each element of that kind that carries that tag, named for the element. `subfamilies: gear/craft` makes a family of every gear element tagged `craft`, and an element joins it by carrying that element's name as a tag, in lowercase. The element a family is named for comes first in it. A family's own lead stays above the families inside it.
+
 ### Elements
 
 An element's structured fields live in its header, and its flavor text is its body:
