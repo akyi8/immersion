@@ -99,6 +99,46 @@
   }
 
   /** Which panes are covered so far that only their spine should show. */
+  // How far each page can still be scrolled (Cerys, December 1). A page scrolled down
+  // offers a way back to its top among its tools, and a page with more than a screen
+  // below offers a way to its foot.
+  let reach = $state<Record<string, { up: boolean; down: boolean }>>({});
+  const bodies = new Map<string, HTMLElement>();
+  function reaches(node: HTMLElement, id: string) {
+    bodies.set(id, node);
+    const read = () => {
+      const up = node.scrollTop > 240;
+      const down = node.scrollHeight - node.clientHeight - node.scrollTop > node.clientHeight * 0.6;
+      if (reach[id]?.up !== up || reach[id]?.down !== down) reach[id] = { up, down };
+    };
+    node.addEventListener('scroll', read, { passive: true });
+    // What a page holds arrives after the page does, and grows as it is written.
+    const seen = new ResizeObserver(read);
+    seen.observe(node);
+    for (const child of node.children) seen.observe(child);
+    const grown = new MutationObserver(() => {
+      for (const child of node.children) seen.observe(child);
+      read();
+    });
+    grown.observe(node, { childList: true });
+    read();
+    return {
+      destroy() {
+        node.removeEventListener('scroll', read);
+        seen.disconnect();
+        grown.disconnect();
+        bodies.delete(id);
+        delete reach[id];
+      },
+    };
+  }
+  function jump(id: string, to: 'top' | 'bottom') {
+    const node = bodies.get(id);
+    if (!node) return;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    node.scrollTo({ top: to === 'top' ? 0 : node.scrollHeight, behavior: calm ? 'auto' : 'smooth' });
+  }
+
   function measure() {
     if (!strip) return;
     const els = [...strip.querySelectorAll<HTMLElement>('.pane')];
@@ -202,70 +242,81 @@
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2 L10 10 M10 2 L2 10" stroke="currentColor" stroke-width="1.5" /></svg>
           </button>
         </div>
-        <div class="body" class:carded={isCard(id)} data-text={look.text}>
-          <div class="tools" role="toolbar" aria-label="{name} tools">
-            {#if pageActions.of(id).length && !full}
-              <button
-                type="button"
-                aria-label="More for {name}"
-                aria-haspopup="menu"
-                title="More"
-                onclick={(e) => {
-                  const r = e.currentTarget.getBoundingClientRect();
-                  contextMenu.show(e, pageActions.of(id), { x: r.left, y: r.bottom + 4 });
-                }}>
-                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.4" fill="currentColor" /><circle cx="8" cy="8" r="1.4" fill="currentColor" /><circle cx="13" cy="8" r="1.4" fill="currentColor" /></svg>
-              </button>
-            {/if}
-            <button type="button" class="view-button" class:on={viewing === id} aria-label="How {name} is shown" aria-expanded={viewing === id} title="How this page is shown" onclick={() => (viewing = viewing === id ? null : id)}>
-              <svg width="15" height="13" viewBox="0 0 15 13" aria-hidden="true"><path d="M1 11 L4.5 2 L8 11 M2.4 7.6 H6.6 M9.5 11 L11.7 5.5 L14 11 M10.3 9 H13.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /></svg>
+        <!-- The page's tools sit on the pane, which does not scroll, so closing a long page never means scrolling back to its top (Cerys, December 1). -->
+        <div class="tools" role="toolbar" aria-label="{name} tools">
+          {#if reach[id]?.up}
+            <button type="button" class="jump" aria-label="Go to the top of {name}" title="To the top" onclick={() => jump(id, 'top')}>
+              <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><path d="M2 2 H11 M6.5 11.5 V5 M3.5 7.5 L6.5 4.5 L9.5 7.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
             </button>
-            {#if full === id && hasBeats?.(id)}
-              <button type="button" class="beats" class:on={beats.on} aria-pressed={beats.on} title="This chapter's beats, beside the writing" onclick={() => beats.set(!beats.on)}>Beats</button>
-            {/if}
-            {#if full === id}
-              <button type="button" aria-label="Leave full screen" title="Leave full screen (Esc)" onclick={leaveFull}>
-                <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><path d="M5 1.5 V5 H1.5 M8 1.5 V5 H11.5 M5 11.5 V8 H1.5 M8 11.5 V8 H11.5" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
-              </button>
-            {:else}
-              <button type="button" aria-label="Show {name} full screen" title="Full screen" onclick={() => (ui.full = id)}>
-                <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><path d="M1.5 5 V1.5 H5 M8 1.5 H11.5 V5 M1.5 8 V11.5 H5 M8 11.5 H11.5 V8" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
-              </button>
-            {/if}
-            {#if onWindow && !full && canWindow(id)}
-              <button type="button" aria-label="Open {name} in a new window" title="Open in a new window" onclick={() => onWindow(id)}>
-                <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><path d="M5 2 H11 V8 M11 2 L5.5 7.5 M9 9.5 V11 H2 V4 H3.5" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
-              </button>
-            {/if}
-            {#if !full}
-              <button type="button" aria-label="Close {name}" title="Close" onclick={() => nav.close(id)}>
-                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2 L10 10 M10 2 L2 10" stroke="currentColor" stroke-width="1.5" /></svg>
-              </button>
-            {/if}
-          </div>
-          {#if viewing === id}
-            <div class="view-menu" role="group" aria-label="How {name} is shown">
-              <div class="label">Text</div>
-              <Pick fill label="Text size" value={look.text} onpick={(text) => views.set(id, { text })} options={[['small', 'Smaller'], ['normal', 'Usual']] as const} />
-              <div class="rule" role="separator"></div>
-              {#if offers.length}
-                {@const choices = offers.filter((o) => o.pressed !== undefined)}
-                {@const actions = offers.filter((o) => o.pressed === undefined)}
-                <div class="label">Picture</div>
-                {#if choices.length}
-                  <Pick fill label="Picture" value={choices.find((c) => c.pressed)?.label ?? null} onpick={(l) => choices.find((c) => c.label === l)?.run()} options={choices.map((c) => [c.label, c.label] as const)} />
-                {/if}
-                {#if actions.length}
-                  <div class="offers">
-                    {#each actions as offer (offer.label)}
-                      <button type="button" onclick={() => ((viewing = null), offer.run())}>{offer.label}</button>
-                    {/each}
-                  </div>
-                {/if}
-              {/if}
-              <p class="hint">The text size and a hidden picture are remembered for this page on this computer. The picture and its shape are kept with the page.</p>
-            </div>
           {/if}
+          {#if pageActions.of(id).length && !full}
+            <button
+              type="button"
+              aria-label="More for {name}"
+              aria-haspopup="menu"
+              title="More"
+              onclick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                contextMenu.show(e, pageActions.of(id), { x: r.left, y: r.bottom + 4 });
+              }}>
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.4" fill="currentColor" /><circle cx="8" cy="8" r="1.4" fill="currentColor" /><circle cx="13" cy="8" r="1.4" fill="currentColor" /></svg>
+            </button>
+          {/if}
+          <button type="button" class="view-button" class:on={viewing === id} aria-label="How {name} is shown" aria-expanded={viewing === id} title="How this page is shown" onclick={() => (viewing = viewing === id ? null : id)}>
+            <svg width="15" height="13" viewBox="0 0 15 13" aria-hidden="true"><path d="M1 11 L4.5 2 L8 11 M2.4 7.6 H6.6 M9.5 11 L11.7 5.5 L14 11 M10.3 9 H13.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /></svg>
+          </button>
+          {#if full === id && hasBeats?.(id)}
+            <button type="button" class="beats" class:on={beats.on} aria-pressed={beats.on} title="This chapter's beats, beside the writing" onclick={() => beats.set(!beats.on)}>Beats</button>
+          {/if}
+          {#if full === id}
+            <button type="button" aria-label="Leave full screen" title="Leave full screen (Esc)" onclick={leaveFull}>
+              <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><path d="M5 1.5 V5 H1.5 M8 1.5 V5 H11.5 M5 11.5 V8 H1.5 M8 11.5 V8 H11.5" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
+            </button>
+          {:else}
+            <button type="button" aria-label="Show {name} full screen" title="Full screen" onclick={() => (ui.full = id)}>
+              <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><path d="M1.5 5 V1.5 H5 M8 1.5 H11.5 V5 M1.5 8 V11.5 H5 M8 11.5 H11.5 V8" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
+            </button>
+          {/if}
+          {#if onWindow && !full && canWindow(id)}
+            <button type="button" aria-label="Open {name} in a new window" title="Open in a new window" onclick={() => onWindow(id)}>
+              <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><path d="M5 2 H11 V8 M11 2 L5.5 7.5 M9 9.5 V11 H2 V4 H3.5" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
+            </button>
+          {/if}
+          {#if !full}
+            <button type="button" aria-label="Close {name}" title="Close" onclick={() => nav.close(id)}>
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2 L10 10 M10 2 L2 10" stroke="currentColor" stroke-width="1.5" /></svg>
+            </button>
+          {/if}
+        </div>
+        {#if viewing === id}
+          <div class="view-menu" role="group" aria-label="How {name} is shown">
+            <div class="label">Text</div>
+            <Pick fill label="Text size" value={look.text} onpick={(text) => views.set(id, { text })} options={[['small', 'Smaller'], ['normal', 'Usual']] as const} />
+            <div class="rule" role="separator"></div>
+            {#if offers.length}
+              {@const choices = offers.filter((o) => o.pressed !== undefined)}
+              {@const actions = offers.filter((o) => o.pressed === undefined)}
+              <div class="label">Picture</div>
+              {#if choices.length}
+                <Pick fill label="Picture" value={choices.find((c) => c.pressed)?.label ?? null} onpick={(l) => choices.find((c) => c.label === l)?.run()} options={choices.map((c) => [c.label, c.label] as const)} />
+              {/if}
+              {#if actions.length}
+                <div class="offers">
+                  {#each actions as offer (offer.label)}
+                    <button type="button" onclick={() => ((viewing = null), offer.run())}>{offer.label}</button>
+                  {/each}
+                </div>
+              {/if}
+            {/if}
+            <p class="hint">The text size and a hidden picture are remembered for this page on this computer. The picture and its shape are kept with the page.</p>
+          </div>
+        {/if}
+        {#if reach[id]?.down && !spined[i]}
+          <button type="button" class="to-bottom" aria-label="Go to the bottom of {name}" title="To the bottom" onclick={() => jump(id, 'bottom')}>
+            <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><path d="M2 11 H11 M6.5 1.5 V8 M3.5 5.5 L6.5 8.5 L9.5 5.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+        {/if}
+        <div class="body" class:carded={isCard(id)} data-text={look.text} use:reaches={id}>
           <PaneScope {id}>{@render pane(id, i, panes[i + 1] ?? null, full === id)}</PaneScope>
         </div>
       </section>
@@ -433,6 +484,39 @@
     align-items: center;
     gap: 2px;
     z-index: 2;
+    /* The tools float over a page that has scrolled under them, so they carry their own ground. */
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    border-radius: var(--round);
+  }
+  .spined .tools,
+  .spined .view-menu {
+    display: none;
+  }
+  .to-bottom {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    z-index: 2;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    border: 1px solid var(--line);
+    border-radius: var(--round);
+  }
+  .to-bottom:hover {
+    color: var(--text);
+    border-color: var(--hover-edge);
+  }
+  .pane.alone .to-bottom {
+    position: fixed;
+    right: 18px;
+    opacity: 0.6;
+  }
+  .pane.alone .to-bottom:hover {
+    opacity: 1;
   }
   .tools button {
     min-width: 32px;

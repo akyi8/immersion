@@ -157,7 +157,7 @@
     if (!index || !text) return [{ text, id: null }];
     const out: { text: string; id: string | null }[] = [];
     let at = 0;
-    for (const m of index.scanner.find(text)) {
+    for (const m of index.scanner.firsts(text)) {
       if (m.start < at) continue;
       if (m.start > at) out.push({ text: text.slice(at, m.start), id: null });
       out.push({ text: text.slice(m.start, m.end), id: m.id });

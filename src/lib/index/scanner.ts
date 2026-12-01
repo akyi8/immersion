@@ -100,6 +100,20 @@ export class MentionScanner {
     return kept;
   }
 
+  /**
+   * The mentions a page links: the first of each name in a paragraph (Cerys, December 1).
+   * A name said five times in a paragraph is one link and four plain words, so the text
+   * reads as prose and the link is still there to follow. `seen` carries the names already
+   * linked in the paragraph, for a paragraph that is scanned in more than one piece.
+   */
+  firsts(text: string, seen: Set<string> = new Set()): Mention[] {
+    return this.find(text).filter((m) => {
+      if (seen.has(m.id)) return false;
+      seen.add(m.id);
+      return true;
+    });
+  }
+
   /** The distinct entries mentioned in the text, in order of first mention. */
   idsIn(text: string): string[] {
     const ids: string[] = [];

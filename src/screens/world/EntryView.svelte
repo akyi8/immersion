@@ -103,7 +103,7 @@
     const first = (/^.*?[.!?](?=\s|$)/.exec(entry.summary.trim())?.[0] ?? entry.summary.trim()).slice(0, 180);
     const parts: { text: string; name: boolean }[] = [];
     let at = 0;
-    for (const m of index.scanner.find(first)) {
+    for (const m of index.scanner.firsts(first)) {
       if (m.start > at) parts.push({ text: first.slice(at, m.start), name: false });
       parts.push({ text: first.slice(m.start, m.end), name: true });
       at = m.end;

@@ -86,9 +86,15 @@ export function renderBody(markdown: string, index: WikiIndex, selfId: string | 
     if (!skip) textNodes.push(n as Text);
   }
 
+  // Each name links once in a paragraph, where it is first said. A paragraph is the
+  // nearest block around the text, so a name in bold and again in plain words counts once.
+  const BLOCKS = 'p, li, td, th, dd, dt, blockquote, figcaption, div';
+  const said = new Map<Element, Set<string>>();
   for (const node of textNodes) {
     const text = node.data;
-    const mentions = index.scanner.find(text).filter((m) => m.id !== selfId);
+    const block = node.parentElement?.closest(BLOCKS) ?? root;
+    if (!said.has(block)) said.set(block, new Set());
+    const mentions = index.scanner.firsts(text, said.get(block)!).filter((m) => m.id !== selfId);
     if (mentions.length === 0) continue;
     const frag = doc.createDocumentFragment();
     let at = 0;

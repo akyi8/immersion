@@ -79,3 +79,20 @@ test('a possessive links the name, with either kind of apostrophe', () => {
   const m = s.find("Harrowgate's fog")[0];
   assert.equal("Harrowgate's fog".slice(m.start, m.end), 'Harrowgate');
 });
+
+test('a paragraph links each name once, where it is first said', () => {
+  const s = new MentionScanner([
+    { text: 'Harrowgate', id: 'h' },
+    { text: 'Salt Market', id: 'm' },
+  ]);
+  const text = 'Harrowgate wakes early. The Salt Market opens before Harrowgate does, and the Salt Market closes at dusk.';
+  assert.deepEqual(
+    s.firsts(text).map((m) => text.slice(m.start, m.end)),
+    ['Harrowgate', 'Salt Market'],
+  );
+  assert.equal(s.find(text).length, 4);
+  // A paragraph scanned in pieces, such as around bold text, still links a name once.
+  const seen = new Set<string>();
+  assert.equal(s.firsts('Harrowgate at dawn, ', seen).length, 1);
+  assert.equal(s.firsts('and Harrowgate at dusk.', seen).length, 0);
+});
