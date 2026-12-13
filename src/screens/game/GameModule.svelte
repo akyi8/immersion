@@ -276,7 +276,10 @@
     const rpgOn = account.look.modules.includes('rpg');
     return refs.map((ref): Appendix => {
       const id = ref.slice(ref.lastIndexOf('/') + 1);
-      const d = book?.divisions.find((x) => x.placed.element.id === id);
+      // A division renamed in the RPG keeps its old name in `was:`, so the appendix still finds it.
+      const d =
+        book?.divisions.find((x) => x.placed.element.id === id) ??
+        book?.divisions.find((x) => (Array.isArray(x.placed.element.fields.was) ? x.placed.element.fields.was : []).includes(id));
       if (!d) return { ...NO_APPENDIX, ref, name: id, from, problem: `${from} has no division called ${id}, so this appendix is empty.` };
       const text = (p: Placed) => printedText(rpg, p, own).map((t) => t.text).filter((t) => t.trim()).join('\n\n');
       const pane = `${DIV}${d.placed.key}`;

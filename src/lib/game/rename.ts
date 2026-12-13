@@ -35,8 +35,8 @@ const idOf = (key: string) => key.slice(key.lastIndexOf('/') + 1);
  * The file name an element's name asks for, or null when the file already has it or the
  * element follows something else. A name taken by another element of the same kind gets
  * a number, as a new element's does. A core element's name is also kept clear of the
- * world's own elements of that kind, because a world's file with the same name as a core
- * one is that core element's twin.
+ * world's own elements of that kind, and a world's own element is kept clear of the core,
+ * because a world's file with the same name as a core one is that core element's twin.
  */
 export function fileIdFor(game: Game, p: Placed, name: string = p.element.name): string | null {
   if (p.element.kind === FOLLOWS_ITS_RULE) return null;
@@ -48,7 +48,7 @@ export function fileIdFor(game: Game, p: Placed, name: string = p.element.name):
   const twin = p.origin === 'engine' ? game.elements.find((x) => x.origin === 'world' && x.element.kind === kind && x.element.id === p.element.id) : null;
   const taken = new Set(
     game.elements
-      .filter((x) => x.key !== p.key && x !== twin && x.element.kind === kind && (x.origin === p.origin || (p.origin === 'engine' && x.origin === 'world')))
+      .filter((x) => x.key !== p.key && x !== twin && x.element.kind === kind && (x.origin === p.origin || (p.origin === 'engine' && x.origin === 'world') || (p.origin === 'world' && x.origin === 'engine')))
       .map((x) => x.element.id),
   );
   let id = base;

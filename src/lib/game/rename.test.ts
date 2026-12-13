@@ -55,6 +55,8 @@ test('a file already named for its element needs nothing, and a drifted one asks
   assert.deepEqual(mismatches(game, 'engine').map((m) => m.to), ['taking-risks', 'when-you-roll']);
   // The world's twin of a core section follows the core section, so only its own section shows.
   assert.deepEqual(mismatches(game, 'world').map((m) => m.to), ['the-tides']);
+  // A world's own section named like a core one stays clear of the core's file, or it would become its twin.
+  assert.equal(fileIdFor(game, at(game, 'world:chapter/tides'), 'Gear'), 'gear-2');
 });
 
 test("renaming a core section's file fixes every pointer, its picture, the world's twin and add-on", async () => {

@@ -16,14 +16,14 @@ The examples use Harrowgate, the small demo world that the browser build opens. 
 8. [Formatting](#8-formatting)
 9. [Files the app keeps for itself](#9-files-the-app-keeps-for-itself)
 10. [Editing a world while the app is open](#10-editing-a-world-while-the-app-is-open)
-11. [Games: engines and elements](#11-games-engines-and-elements)
-12. [The table: campaigns and sessions](#12-the-table-campaigns-and-sessions)
+11. [RPG and CRPG: engines and elements](#11-rpg-and-crpg-engines-and-elements)
+12. [RPG campaigns and sessions](#12-rpg-campaigns-and-sessions)
 
 ## 1. The library
 
 A library is one folder that holds a writer's worlds. Immersion asks for its location the first time it runs, and the Worlds page lists every world it finds there. The app looks for worlds up to six folders deep, so a world can sit inside a project folder. It skips hidden folders, any folder inside a world, and folders named `node_modules`, `target`, `dist`, `build`, `archive`, `old`, or `export`, so a world kept under one of those names never shows.
 
-The library's root can hold `immersion.md`, which belongs to the app. That file stores the writer's author profiles, the vault's key settings, the words the writer has added to the spelling dictionary, and per-writer choices such as layout and which modules the header shows. When the library is a Git repository, `immersion.md` syncs along with the worlds, so those choices follow the writer to other computers.
+The library's root can hold `immersion.md`, which belongs to the app. That file stores the writer's author profiles, the vault's key settings, the words the writer has added to the spelling dictionary, and per-writer choices such as layout and which modules the header shows. The header's modules are listed under `modules:` by their ids: `world`, `boards`, `story`, `character`, `play`, `rpg`, `rpg-campaign`, and `crpg`. The older ids `game` and `table` still read as `rpg` and `rpg-campaign`. When the library is a Git repository, `immersion.md` syncs along with the worlds, so those choices follow the writer to other computers.
 
 ## 2. A world
 
@@ -51,9 +51,12 @@ stories: stories
 - `spelling_also: spanish` accepts Spanish words as well spelled too, for a world written in both languages.
 - `archived: true` moves the world below the others on the Worlds page, under an Archived heading. Nothing else about the world changes.
 - `journal:` and `daily:` mark the writer's journal world, which the app creates and manages.
-- `only:` keeps a world to one module: `world`, `boards`, `story`, `game`, or `table`. The world sits on the Worlds page's lower shelf, headed Game and journal, and opens straight into that module with no opening page. The journal is kept to Story without saying so.
-- **A base game on its own.** An engine's folder, the one that holds `engine.md`, can carry a `world.md` with `only: game`. The folder is then on the Worlds page as a base game and opens with the Game module alone, on the base game's own book, with no world built on it. The app writes this `world.md` the first time a base game is opened from the Worlds page. Worlds built on the engine still name it with `engine:` as before.
-- `engine:` names the engine this world's game is built on, as the engine folder's path from the top of the library. `game:` names the folder that holds the world's own game elements, and defaults to `game`. Section 11 describes both.
+- `only:` keeps a world to one module: `world`, `boards`, `story`, `rpg`, `rpg-campaign`, or `crpg`. The older values `game` and `table` still read as `rpg` and `rpg-campaign`. The world sits on the Worlds page's lower shelf, headed Game and journal, and opens straight into that module with no opening page. The journal is kept to Story without saying so.
+- **A base RPG or a base CRPG on its own.** An engine's folder, the one that holds `engine.md`, can carry a `world.md` with `only: rpg` or `only: crpg`. The folder is then on the Worlds page as a base RPG or a base CRPG and opens with that module alone, on the base's own book, with no world built on it. The app writes this `world.md` the first time a base is opened from the Worlds page. Worlds built on the engine still name it with `engine:` or `crpg_engine:` as before.
+- `engine:` names the base RPG this world's RPG is built on, as the engine folder's path from the top of the library. `rpg:` names the folder that holds the world's own RPG elements, and defaults to `rpg`. A `game:` line from before December 13, 2026 is still read when there is no `rpg:` line.
+- `crpg_engine:` names the base CRPG this world's CRPG is built on, in the same form as `engine:`. `crpg:` names the folder that holds the world's own CRPG elements, and defaults to `crpg`. Section 11 describes all four lines.
+
+**Older worlds.** The RPG module was called Game and the RPG campaign module was called Table until December 13, 2026, and a world's folders followed the old names. When a world is opened, the app brings its files up to the new names. It moves `game/` to `rpg/` and `table/` to `rpg-campaign/`, renames the RPG folder's `game.md` to `choices.md`, rewrites `only: game` as `only: rpg` and `only: table` as `only: rpg-campaign`, and turns a `game:` line into an `rpg:` line naming the same folder. A step whose new name is already taken is skipped, so nothing already there is replaced. A world that holds both `game/` and `rpg/` gains `rpg: game` in its `world.md` and keeps reading the old folder until the writer sorts the two out. A world that holds both `table/` and `rpg-campaign/` has each campaign in `table/` moved across, except one whose name `rpg-campaign/` already holds.
 
 A picture named `world.jpg`, `world.png`, or `world.webp` beside `world.md` is the world's cover. The app shows the cover on the Worlds page and on the world's loading screen, and can blur it behind the world as a glass backdrop.
 
@@ -328,15 +331,15 @@ When the library is a Git repository, the app also commits and syncs each open w
 
 That sync has one consequence for any other tool writing into an open world. A file that is only half written can be committed by the app and reach other computers. A tool should therefore write each file whole in one step, pull before it starts, and commit promptly when it finishes.
 
-## 11. Games: engines and elements
+## 11. RPG and CRPG: engines and elements
 
-The Game module holds a tabletop game's rules as separate elements, one markdown file each. An element is one aspect, such as a piece of gear or a need, or one rule, such as a keyword. The module is off until the writer turns it on in Settings.
+The RPG module holds a tabletop RPG's rules as separate elements, one markdown file each. An element is one aspect, such as a piece of gear or a need, or one rule, such as a keyword. The CRPG module holds a computer RPG's design in the same files and the same book, and the last part of this section, "The CRPG", describes what differs. Both modules are off until the writer turns them on in Settings.
 
-A game is built on an engine. The engine holds the core elements, which appear in every game built on it. Each world's game adds elements of its own, and can set aside or reskin core elements from its own side, so the engine stays the same for every game.
+A game is built on an engine. The engine holds the core elements, which appear in every game built on it. Each world's game adds elements of its own, and can set aside or reskin core elements from its own side, so the engine stays the same for every game. A world can carry an RPG and a CRPG at once, each on its own engine.
 
 ### The engine folder
 
-An engine is a folder anywhere in the library that holds an `engine.md`. It is not a world, so it never appears on the Worlds page:
+An engine is a folder anywhere in the library that holds an `engine.md`. It is not a world, and it appears on the Worlds page only as a base RPG or a base CRPG, through the `world.md` that section 2 describes:
 
 ```
 games/example-engine/
@@ -361,17 +364,17 @@ games/example-engine/
       when-to-roll.png      the rule's header picture
 ```
 
-A world points at its engine with `engine: games/example-engine` in its `world.md`. The app writes that line when a world's game is started from the Game module, and then lays out the world's first book over the engine's: a division of the world's own for each of the engine's, with the same name, front page, and chapters, each chapter written as `engine:chapter/<id>`, and chapters of the world's own for the front and back matter that list the engine's pages. Nothing in the engine folder is changed. While the world is open, the app reads and writes the engine folder beside it, and Git sync carries the engine's changes in the same commit as the world's.
+A world points at its engine with `engine: games/example-engine` in its `world.md`. The app writes that line when a world's RPG is built from the RPG module's page, and then lays out the world's first book over the engine's: a division of the world's own for each of the engine's, with the same name, front page, and chapters, each chapter written as `engine:chapter/<id>`, and chapters of the world's own for the front and back matter that list the engine's pages. Nothing in the engine folder is changed. While the world is open, the app reads and writes the engine folder beside it, and Git sync carries the engine's changes in the same commit as the world's.
 
-### A world's game folder
+### A world's RPG folder
 
-A world keeps its own game in its game folder, `game/` unless `world.md` names another:
+A world keeps its own RPG in its RPG folder, `rpg/` unless `world.md` names another with `rpg:`:
 
 ```
 harrowgate/
   world.md
-  game/
-    game.md                 the world's choices about core elements
+  rpg/
+    choices.md              the world's choices about core elements
     book.md                 the world's book: its title page and divisions
     kinds/                  kinds the world brings, if any
     elements/
@@ -387,6 +390,8 @@ harrowgate/
 ```
 
 A world can bring kinds of its own, such as a magic system, in its `kinds/` folder. A world never redefines a kind its engine already has.
+
+A world's CRPG folder holds the same files, as "The CRPG" below describes. Where the rest of this section speaks of a world's game folder, it means either one.
 
 ### Kinds
 
@@ -414,7 +419,7 @@ families: [ tool, weapon, armor ]
 family_lead: frame
 ```
 
-`families` names the tags that are families, in the order they are listed. In the Game sidebar the kind's list then opens to one folder for each family, and an element sits in the first family whose tag it carries. Elements with none of the tags are listed under Other. `family_lead` is optional: an element with that tag comes first in its family. No list of a family's members is kept anywhere, so tagging an element is all it takes to place it.
+`families` names the tags that are families, in the order they are listed. In the RPG sidebar the kind's list then opens to one folder for each family, and an element sits in the first family whose tag it carries. Elements with none of the tags are listed under Other. `family_lead` is optional: an element with that tag comes first in its family. No list of a family's members is kept anywhere, so tagging an element is all it takes to place it.
 
 A family can gather several tags under one name, and a kind can sort each family once more into the families inside it:
 
@@ -445,12 +450,34 @@ A dock knife with a cork grip, so it floats.
 ```
 
 - **The header is the card and the body is the page**, for a kind that lists `flavor` among its fields, as an aspect's kind does. The header then holds what is printed on the aspect's card, its `flavor` line included. The body is the aspect's page in the book: ordinary markdown that says at length what the card says in brief, with an example under a heading such as `## Example`. Such a kind's `layout` names the body `body`, and its `body:` line says what the form calls it, such as `Page`. A kind that does not list `flavor` as a field keeps the older shape, where the body is the flavor and the layout names it `flavor`. A section, a chapter, and a division are of that older shape: their body is their text.
-- `name` and `kind` name the element and its kind. The file's name, without `.md`, is its id, and it stays the same when the element is renamed.
+- `name` and `kind` name the element and its kind. The file's name, without `.md`, is its id, and the id follows the name, as "File names follow names" below describes.
+- `was` lists the earlier ids of an engine's element whose file the app has renamed. The app writes it, and a world opened later reads it to find its references to the old ids.
 - `summary` is one line saying what the element is, shown on its hover card. An element without one shows its `reminder`, when its kind has that field, as a keyword does, and otherwise the first sentence of its body or of its first rule. A `full_rule` field is shown on the card as where the full rule is written.
 - An aspect's card is drawn from its header and never from its body. An aspect is an element whose kind lists `flavor` among its fields. The lit face reads `prerequisite`, `flavor`, `rules`, and `consequences`. The darkened face reads `darkened_flavor`, `darkened_rules`, `darkened_consequences`, and `recovery`. A field the kind does not have is left off the card, and so is any other field. The tags show on both faces without the kind's own tag, and a tag that is the name of an element labelled `keyword`, in any case, leads to that keyword. The card's size and type size are fixed by the app, so nothing in the files sets them.
 - `tags` says where the element belongs and what it is. A `core` tag marks an engine's element. The tags `aspect` and `keyword` decide how the element's name links, as described under "How a game's names link".
 - `vendor` names the id of the vendor element that sells it, in the same world.
 - Every other key is one of the kind's fields.
+
+### File names follow names
+
+An element's file is named for the element. Its id is the slug of its name: the name in lowercase, with accents and apostrophes dropped and every other run of characters that is not a letter or a digit turned into one hyphen, so an element named The Writer's Lamp is the file `the-writers-lamp.md`. When another element of the same kind already has that id, the new id gains a number, such as `lantern-2`.
+
+Renaming an element in the app moves its file to the new id once typing stops. The picture beside the file moves with it. A world's own file for a core part, its twin, keeps the core part's id, so it moves with the core part and never follows a name of its own. An add-on is named for the part it extends, as "The book" describes, so it also moves with that part. In the same step the app rewrites every reference to the element in the engine, the world, and the world's expansions: a chapter's `items`, a division's `sections`, a book's `divisions`, `chapters`, `front_matter`, and `back_matter`, an add-on's `extends`, a reskin's `reskins`, and `set_aside` in the world's `choices.md`.
+
+Other worlds built on the same engine are closed when one of its elements is renamed, so their references cannot be rewritten at that moment. The engine's element therefore keeps its earlier ids in `was:`:
+
+```markdown
+---
+name: Reading the Dice
+kind: module
+tags: [ core, module ]
+was: [ reading-dice ]
+---
+```
+
+When a world built on the engine is opened, the app finds every reference the world makes to an id in a `was:` list and rewrites it to the element's id now. The world's twins of the renamed element and its add-ons for it move to the new id in the same step.
+
+A file renamed outside the app takes none of its references with it, because every reference names an element by its id. Renaming a file by hand therefore means changing every `kind/id` that names it in the same edit, in each of the lists above.
 
 ### How a game's names link
 
@@ -509,13 +536,13 @@ What this game's labels mean, in the writer's words.
 - `plural` is the heading a list of these elements goes under.
 - `icon` is the icon elements with this label wear, by its name in the Game-icons set, or `none` for no icon. The app writes it when an icon is chosen on a kind's page.
 
-When an element's labels disagree about linking, the strictest wins: `never` over `capitals`, and `capitals` over `any case`. An element with no label that says how it links is treated as a name and links with its capitals. A game with no labels file works as the six built-in meanings say. An entry the app cannot read is left out, and the Game sidebar names the entry and the reason.
+When an element's labels disagree about linking, the strictest wins: `never` over `capitals`, and `capitals` over `any case`. An element with no label that says how it links is treated as a name and links with its capitals. A game with no labels file works as the six built-in meanings say. An entry the app cannot read is left out, and the RPG sidebar names the entry and the reason.
 
 ### The book
 
 A game's rulebook is a book of divisions, chapters, and sections. The app's words are division, chapter, and section. The files keep their older names: a chapter is an element of kind `chapter`, and a section is an element of kind `module`. Until November 29, 2026 the app called a chapter a section and a section a rule. The book has a title page and is split into divisions, such as The Protagonist and The Narrator, and each division has a front page of its own. A division holds chapters, and each chapter holds its sections in order. A section is where the text lives: it prints under its own heading, and any subheadings inside its text are written as `###`.
 
-The engine can have a `book.md`, which is the base game's book, and a world's game folder can have one, which is that world's book. In a world, the Game sidebar shows the world's book, and the base game's book opens from a link at the foot of the tree. `book.md` is the book's title page, and its header names the book and lists its divisions in order:
+The engine can have a `book.md`, which is the base game's book, and a world's game folder can have one, which is that world's book. In a world, the RPG sidebar shows the world's book, and the base game's book opens from a link at the foot of the tree. `book.md` is the book's title page, and its header names the book and lists its divisions in order:
 
 ```markdown
 ---
@@ -649,7 +676,7 @@ A kind's shape file can name its body with `body:`, such as `body: Text` for sec
 A world's game can have expansions, each a folder of its own in the game folder's `expansions/`. An expansion adds to its world and never changes it, so any mix of expansions makes a sound game: a table that owns two of a world's expansions has those two folders and plays with them, and a table without the rest never has their files. The app shows every expansion whose folder is present.
 
 ```
-harrowgate/game/expansions/
+harrowgate/rpg/expansions/
   fogbound/
     expansion.md            the expansion's name, and what it is about as its body (required)
     elements/
@@ -671,7 +698,7 @@ Archiving an element in the app moves its file from `elements/<kind>/` to `archi
 
 The app reads both from a world's files. Since November 2026 it no longer offers either on an aspect's page, so a world sets an element aside or reskins it by editing these files. An element already set aside can still be brought back from its page.
 
-A world records its choices about core elements on its own side. Its `game.md` lists the core elements it sets aside, each written as kind and id:
+A world records its choices about core elements on its own side. Its `choices.md` lists the core elements it sets aside, each written as kind and id:
 
 ```yaml
 ---
@@ -693,13 +720,66 @@ reskins: gear/lantern
 A brass lamp that stays lit in the narrows' wind.
 ```
 
-## 12. The table: campaigns and sessions
+### The CRPG
 
-A world's `table` folder holds its campaigns. A campaign is a folder with a `campaign.md` card. Inside it, each adventure is a folder with an `adventure.md` card, and each session is one or two files in its adventure's folder.
+The CRPG module reads a computer RPG's design from the same files as the RPG module. Everything earlier in this section holds for a CRPG: its engine folder, its kinds and elements, its book, owners and add-ons, archiving, and file names. What differs is what the parts of the book stand for, how a division is shown, where the files live, and the appendices.
+
+A CRPG's book is written as layers, each built on the ones below it:
+
+- A **layer** is a division, an element of kind `division`. The book's `divisions:` lists the layers in order.
+- A **chapter** in a layer is one of its sub-layers or topics, an element of kind `chapter` listed in the layer's `sections:`.
+- A **section** is one sub-topic, an element of kind `module` listed in the chapter's `items:`.
+
+A layer's page lists its chapters and then shows every chapter in it as one continuous page, each with its introduction and its sections written in place in book order. A whole layer therefore reads as one document. A division with a `catalog:` lists elements, as in an RPG's book, and is not shown that way.
+
+A world's CRPG lives in its CRPG folder, `crpg/` unless `world.md` names another with `crpg:`. The folder holds the same files as an RPG folder: `choices.md`, `book.md`, `kinds/`, and `elements/`. The CRPG is built on a base CRPG, which `world.md` names with `crpg_engine:` as a path from the top of the library. A base CRPG is an engine folder like any other, with `engine.md`, `book.md`, `kinds/`, and `elements/`, and a `world.md` that says `only: crpg`, which puts it on the Worlds page in the Game and journal shelf:
+
+```
+games/example-crpg/
+  world.md                  only: crpg
+  engine.md                 the base CRPG's name, and the base RPG it plays by
+  book.md                   the base CRPG's book: its title page, layers, and appendices
+  kinds/
+  elements/
+    division/
+      the-engine.md         a layer
+    chapter/
+      rendering.md          a topic in a layer
+    module/
+      lighting.md           a sub-topic
+```
+
+A world with no CRPG has a Build button on the CRPG module's page for each base CRPG on the Worlds page and each base CRPG that another world names. Building writes `crpg_engine:` into the world's `world.md` and lays the world's book out over the base's, as "The engine folder" describes for an RPG.
+
+### Appendices
+
+A CRPG plays by an RPG, and its book can show divisions of that RPG as appendices. A CRPG's `book.md` lists them by the RPG's division ids:
+
+```yaml
+appendices: [ division/the-protagonist, division/the-aspects ]
+```
+
+The appendices show after the layers in the sidebar, under the heading Appendices. They are read-only, because the RPG is the one place where their text is written, and each one has an Open in RPG button that opens the division in the RPG. Which RPG they come from depends on the CRPG:
+
+- **A world's CRPG** takes them from the world's own RPG, the one its `engine:` and `rpg:` lines name. The world's RPG book is read when the world has one, and the base RPG's book otherwise.
+- **A base CRPG** takes them from the base RPG that its `engine.md` names with `rpg:`, as a path from the top of the library:
+
+```markdown
+---
+name: Example CRPG
+rpg: games/example-engine
+---
+```
+
+A world's CRPG uses the `appendices:` in its own `book.md`, and the base CRPG's list when its own book lists none. A division the RPG does not have shows as an empty appendix that says so. The app does not rewrite an `appendices:` list when a division of the RPG is renamed, because the list belongs to another game. A renamed division keeps its old id in `was:`, and the appendix finds it by that id, so the list keeps working until someone writes the new id into it.
+
+## 12. RPG campaigns and sessions
+
+A world's `rpg-campaign` folder holds its campaigns. A campaign is a folder with a `campaign.md` card. Inside it, each adventure is a folder with an `adventure.md` card, and each session is one or two files in its adventure's folder.
 
 ```
 harrowgate/
-  table/
+  rpg-campaign/
     the-fog-season/
       campaign.md
       the-missing-ledger/
@@ -710,9 +790,9 @@ harrowgate/
         session-2.plan.md
 ```
 
-Folders named `archive`, `rules`, `handouts`, and `decks` inside a campaign are not adventures, and `table/decks` is not a campaign.
+Folders named `archive`, `rules`, `handouts`, and `decks` inside a campaign are not adventures, and `rpg-campaign/decks` is not a campaign.
 
-Archiving something in the app moves it into an `archive` folder beside it: a campaign into `table/archive`, an adventure into its campaign's `archive`, a session's files into its adventure's `archive`, and a rulebook or a handout into an `archive` inside `rules` or `handouts`. The app leaves every `archive` folder out, and moving a thing back out restores it.
+Archiving something in the app moves it into an `archive` folder beside it: a campaign into `rpg-campaign/archive`, an adventure into its campaign's `archive`, a session's files into its adventure's `archive`, and a rulebook or a handout into an `archive` inside `rules` or `handouts`. The app leaves every `archive` folder out, and moving a thing back out restores it.
 
 ### The campaign card
 
@@ -778,7 +858,7 @@ A session that has a plan and no log yet keeps these facts in the plan's header.
 
 ### Rulebooks
 
-A PDF file in a campaign's `rules` folder is one of its rulebooks, such as `table/the-fog-season/rules/core-rules.pdf`. The book's name is its file name without `.pdf`, with underscores read as spaces, and renaming a book in the app renames the file. The page a book was left on is remembered by each computer and is not written to the world.
+A PDF file in a campaign's `rules` folder is one of its rulebooks, such as `rpg-campaign/the-fog-season/rules/core-rules.pdf`. The book's name is its file name without `.pdf`, with underscores read as spaces, and renaming a book in the app renames the file. The page a book was left on is remembered by each computer and is not written to the world.
 
 ### Handouts
 
@@ -788,7 +868,7 @@ A markdown file in the same folder is a handout made of words, such as `handouts
 
 ### Decks
 
-A poker deck with its jokers and the tarot come with the app. Any other deck is a markdown file in `table/decks`, with one card on each line:
+A poker deck with its jokers and the tarot come with the app. Any other deck is a markdown file in `rpg-campaign/decks`, with one card on each line:
 
 ```markdown
 ---

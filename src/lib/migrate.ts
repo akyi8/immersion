@@ -42,6 +42,14 @@ export async function modernizeWorld(fs: WorldFs): Promise<string[]> {
   if ((await fs.exists('table')) && !(await fs.exists('rpg-campaign'))) {
     await fs.move('table', 'rpg-campaign');
     done.push('table/ became rpg-campaign/');
+  } else if (await fs.exists('table')) {
+    // Both folders: each campaign moves across unless one of its name is already there.
+    for (const entry of await fs.readDir('table')) {
+      const to = `rpg-campaign/${entry.name}`;
+      if (await fs.exists(to)) continue;
+      await fs.move(`table/${entry.name}`, to);
+      done.push(`table/${entry.name} became ${to}`);
+    }
   }
 
   const oldChoices = `${rpgDir}/game.md`;

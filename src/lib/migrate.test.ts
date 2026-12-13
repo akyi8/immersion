@@ -45,3 +45,16 @@ test('nothing already there is replaced', async () => {
   assert.equal(await fs.readText('rpg/book.md'), 'new');
   assert.equal(splitHeader(await fs.readText('world.md')).header.rpg, 'game');
 });
+
+test('campaigns left in table/ move beside the ones already in rpg-campaign/', async () => {
+  const fs = new MemoryFs({
+    'world.md': '---\nname: Both\n---\n',
+    'table/old/campaign.md': 'old',
+    'table/same/campaign.md': 'table copy',
+    'rpg-campaign/same/campaign.md': 'kept',
+  });
+  await modernizeWorld(fs);
+  assert.equal(await fs.readText('rpg-campaign/old/campaign.md'), 'old');
+  assert.equal(await fs.readText('rpg-campaign/same/campaign.md'), 'kept');
+  assert.equal(await fs.readText('table/same/campaign.md'), 'table copy');
+});
