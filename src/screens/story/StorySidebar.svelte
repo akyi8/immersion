@@ -51,7 +51,8 @@
     /** Opens a page in a reading window of its own. */
     onWindow: (path: string) => void;
     /** Moves a chapter one place earlier (-1) or later (1) in its manuscript. */
-    onMoveChapter: (m: Manuscript, s: Section, by: -1 | 1) => void;
+    /** Moves a chapter by `by` places: -1 is up one, and a drag moves it as far as it is dropped. */
+    onMoveChapter: (m: Manuscript, s: Section, by: number) => void;
     onRenameChapter: (m: Manuscript, s: Section) => void;
     onArchiveChapter: (m: Manuscript, s: Section) => void;
     /** Called after a piece moves, with its new path, or null once archived. */
@@ -206,13 +207,29 @@
     // Only what this row can do is offered, so nothing sits greyed out without a reason.
     if (at >= 0) {
       items.push('separator');
-      if (at > 0) items.push({ label: 'Move earlier', run: () => onMoveChapter(m, s, -1) });
-      if (at < list.length - 1) items.push({ label: 'Move later', run: () => onMoveChapter(m, s, 1) });
+      if (at > 0) items.push({ label: 'Move up', run: () => onMoveChapter(m, s, -1) });
+      if (at < list.length - 1) items.push({ label: 'Move down', run: () => onMoveChapter(m, s, 1) });
       items.push({ label: 'Rename', run: () => onRenameChapter(m, s) });
       items.push('separator');
       items.push({ label: 'Archive', run: () => onArchiveChapter(m, s) });
     }
     contextMenu.show(event, items, where);
+  }
+
+  // Dragging a chapter onto another chapter of the same manuscript puts it in that
+  // chapter's place (Mike, December 13, 2026), the same move as Move up and Move down.
+  let dragging = $state<{ m: Manuscript; s: Section } | null>(null);
+  let dropOn = $state<string | null>(null);
+  const canDrop = (m: Manuscript, s: Section) => !!dragging && dragging.m.path === m.path && dragging.s !== s && chapters(m).includes(s);
+  function dropChapter(m: Manuscript, s: Section) {
+    const d = dragging;
+    dragging = null;
+    dropOn = null;
+    if (!d || d.m.path !== m.path) return;
+    const list = chapters(m);
+    const from = list.indexOf(d.s);
+    const to = list.indexOf(s);
+    if (from >= 0 && to >= 0 && from !== to) onMoveChapter(m, d.s, to - from);
   }
 
   function count(n: number): string {
@@ -263,7 +280,30 @@
         {#if s.part && s.part !== m.sections[i - 1]?.part}
           <div class="part">{s.part}</div>
         {/if}
-        <div class="section-row" class:here={at === i || at === s.path}>
+        {@const movable = chapters(m).includes(s)}
+        <div
+          class="section-row"
+          class:here={at === i || at === s.path}
+          class:drop-up={dropOn === s.path + '#' + s.offset && chapters(m).indexOf(s) < chapters(m).indexOf(dragging?.s as Section)}
+          class:drop-down={dropOn === s.path + '#' + s.offset && chapters(m).indexOf(s) > chapters(m).indexOf(dragging?.s as Section)}
+          role="presentation"
+          draggable={movable}
+          ondragstart={(e) => {
+            dragging = { m, s };
+            e.dataTransfer?.setData('text/plain', s.title);
+            if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+          }}
+          ondragend={() => ((dragging = null), (dropOn = null))}
+          ondragover={(e) => {
+            if (!canDrop(m, s)) return;
+            e.preventDefault();
+            dropOn = s.path + '#' + s.offset;
+          }}
+          ondragleave={() => dropOn === s.path + '#' + s.offset && (dropOn = null)}
+          ondrop={(e) => {
+            e.preventDefault();
+            dropChapter(m, s);
+          }}>
           <button
             type="button"
             class="section depth-{s.depth}"
@@ -435,6 +475,12 @@
     align-items: stretch;
     border-radius: var(--round);
     position: relative;
+  }
+  .section-row.drop-up {
+    box-shadow: inset 0 2px 0 var(--structure);
+  }
+  .section-row.drop-down {
+    box-shadow: inset 0 -2px 0 var(--structure);
   }
   .section-row {
     position: relative;

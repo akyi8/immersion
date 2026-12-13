@@ -222,7 +222,7 @@
   }
 
   /** Moves a chapter from the binder, with its outline and prose. */
-  async function moveChapter(m: Manuscript, s: Section, by: -1 | 1) {
+  async function moveChapter(m: Manuscript, s: Section, by: number) {
     problem = '';
     try {
       // Whatever is waiting to be saved goes into the files before they change.

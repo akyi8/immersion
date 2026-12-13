@@ -757,8 +757,10 @@
     const p = byKey.get(keyIn(id));
     if (!p) return [];
     const titled = id.startsWith(RULE) || id.startsWith(SEC) || id.startsWith(EL);
+    const moves = moveEntries(id);
     return [
       ...(titled ? [{ label: 'Rename', run: () => (nav.open(id), titleFocus.request(id)) }] : []),
+      ...moves,
       ...(id.startsWith(RULE) ? [{ label: 'Tags…', run: () => ((tagProblem = ''), (tagText = p.element.tags.join(', ')), (tagging = p)) }] : []),
       // A rule the world took over goes back to the base game by archiving the world's text,
       // which keeps it. It is here and not on the owner pill, so it takes a deliberate step.
@@ -783,6 +785,78 @@
           },
     ];
   }
+  /**
+   * Move up and Move down for a division, a chapter, or a section (Mike, December 13,
+   * 2026), the same moves dragging makes. A chapter at the top of its division moves up
+   * into the end of the division above, and one at the bottom moves down into the start of
+   * the division below, so a chapter can travel the whole book from the menu. A section
+   * does the same across chapters. Only a move the row can make is offered, and in a
+   * world's book the base game's parts keep the base game's order.
+   */
+  function moveEntries(id: string): MenuEntry[] {
+    if (!tree || !game) return [];
+    const key = keyIn(id);
+    const fail = (e: unknown) => (notice = errorText(e));
+    const entry = (label: string, run: () => Promise<void>) => ({ label, run: () => void run().catch(fail) });
+    const out: MenuEntry[] = [];
+    if (id.startsWith(DIV)) {
+      const list = tree.divisions;
+      const i = list.findIndex((d) => d.placed.key === key);
+      const p = list[i]?.placed;
+      if (!p || (inWorld && game.elements.some((x) => x.key === `engine:${refOf(p.element)}`))) return [];
+      if (i > 0) out.push(entry('Move up', () => moveDivision(key, list[i - 1].placed.key)));
+      if (i < list.length - 1) out.push(entry('Move down', () => moveDivision(key, list[i + 2]?.placed.key ?? null)));
+      return out;
+    }
+    if (id.startsWith(SEC)) {
+      const d = places.sectionIn.get(key);
+      const sec = byKey.get(key);
+      if (!d || !sec || (inWorld && sec.origin === 'engine')) return [];
+      const holds = tree.divisions.filter((x) => !x.catalog.length);
+      const at = holds.indexOf(d);
+      const list = d.sections;
+      const i = list.findIndex((x) => x.placed.key === key);
+      if (i > 0) out.push(entry('Move up', () => moveSection(key, d.placed.key, d.placed.key, list[i - 1].placed.key)));
+      else if (at > 0) out.push(entry(`Move up into ${holds[at - 1].placed.element.name}`, () => moveSection(key, d.placed.key, holds[at - 1].placed.key, null)));
+      if (i < list.length - 1) out.push(entry('Move down', () => moveSection(key, d.placed.key, d.placed.key, list[i + 2]?.placed.key ?? null)));
+      else if (at >= 0 && at < holds.length - 1) {
+        const next = holds[at + 1];
+        out.push(entry(`Move down into ${next.placed.element.name}`, () => moveSection(key, d.placed.key, next.placed.key, next.sections[0]?.placed.key ?? null)));
+      }
+      return out;
+    }
+    if (id.startsWith(RULE)) {
+      const s = places.ruleIn.get(key);
+      if (!s) return [];
+      const chapters = tree.divisions.flatMap((d) => d.sections);
+      const at = chapters.indexOf(s);
+      const rules = s.items.flatMap((x) => (x.type === 'rule' ? [x.placed.key] : []));
+      const i = rules.indexOf(key);
+      if (i > 0) out.push(entry('Move up', () => moveRule(key, s.placed.key, s.placed.key, rules[i - 1])));
+      else if (at > 0) out.push(entry(`Move up into ${chapters[at - 1].placed.element.name}`, () => moveRule(key, s.placed.key, chapters[at - 1].placed.key, null)));
+      if (i < rules.length - 1) out.push(entry('Move down', () => moveRule(key, s.placed.key, s.placed.key, rules[i + 2] ?? null)));
+      else if (at >= 0 && at < chapters.length - 1) {
+        const next = chapters[at + 1];
+        const first = next.items.find((x) => x.type === 'rule');
+        out.push(entry(`Move down into ${next.placed.element.name}`, () => moveRule(key, s.placed.key, next.placed.key, first?.type === 'rule' ? first.placed.key : null)));
+      }
+    }
+    return out;
+  }
+
+  async function moveDivision(divKey: string, before: string | null) {
+    if (!game || !bookOrigin) return;
+    const p = tree?.divisions.find((d) => d.placed.key === divKey)?.placed;
+    if (!p) return;
+    if (inWorld && game.elements.some((x) => x.key === `engine:${refOf(p.element)}`)) {
+      notice = `${p.element.name} is a ${divisionWord} of ${engineName}, so its place is set in ${engineName}'s book, and ${worldName} follows it.`;
+      return;
+    }
+    notice = '';
+    await edit.placeDivision(game, bookOrigin, divKey, before);
+    await load();
+  }
+
   /** The book's title row: a chapter at the top, or a new division at the end. */
   function frontMenu(): MenuEntry[] {
     return [
@@ -808,6 +882,7 @@
     return [
       { label: 'Open', run: () => nav.open(id) },
       ...(mine ? [{ label: 'Rename', run: () => (nav.open(id), titleFocus.request(id)) }] : []),
+      ...moveEntries(id),
       'separator',
       ...(!d.catalog.length ? [{ label: 'New chapter…', run: () => bookTreeView?.startAdding('section', d.placed.key) }] : []),
       { label: `New ${divisionWord}…`, run: () => bookTreeView?.startAdding('division') },
@@ -1178,6 +1253,7 @@
             onOpen={(id) => nav.open(id)}
             onMoveRule={(r, f, t, b) => void moveRule(r, f, t, b).catch((e) => (notice = errorText(e)))}
             onMoveSection={(sec, f, t, b) => void moveSection(sec, f, t, b).catch((e) => (notice = errorText(e)))}
+            onMoveDivision={(d, b) => void moveDivision(d, b).catch((e) => (notice = errorText(e)))}
             names={originName}
             onAddRule={addRule}
             onAddSection={addSection}

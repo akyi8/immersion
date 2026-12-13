@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MemoryFs } from '../fs/memory.ts';
-import { archivePath, archiveSession, createAdventure, createCampaign, createSession, lastWords, readTable, sessionOf, setFacts } from './index.ts';
+import { archivePath, archiveSession, createAdventure, placeAdventure, createCampaign, createSession, lastWords, readTable, sessionOf, setFacts } from './index.ts';
 
 test('a campaign is made, filled, and read back', async () => {
   const fs = new MemoryFs({ 'world.md': '# W\n' });
@@ -70,4 +70,23 @@ test('archiving moves a thing out of sight and deletes nothing', async () => {
   await archivePath(fs, 'rpg-campaign/c');
   assert.equal((await readTable(fs)).some((x) => x.path === 'rpg-campaign/c'), false);
   assert.equal(await fs.exists('rpg-campaign/archive/c/campaign.md'), true);
+});
+
+test('an adventure moves to a new place in its campaign, and only the cards that changed are written', async () => {
+  const fs = new MemoryFs({});
+  const path = await createCampaign(fs, { name: 'Fog Season', role: 'gm', game: 'own', system: '' });
+  let [c] = await readTable(fs);
+  for (const name of ['One', 'Two', 'Three']) {
+    await createAdventure(fs, c, name);
+    [c] = await readTable(fs);
+  }
+  assert.deepEqual(c.adventures.map((a) => a.name), ['One', 'Two', 'Three']);
+  const untouched = await fs.readText(`${path}/one/adventure.md`);
+  await placeAdventure(fs, c, `${path}/three`, `${path}/two`);
+  [c] = await readTable(fs);
+  assert.deepEqual(c.adventures.map((a) => a.name), ['One', 'Three', 'Two']);
+  assert.equal(await fs.readText(`${path}/one/adventure.md`), untouched);
+  await placeAdventure(fs, c, `${path}/one`, null);
+  [c] = await readTable(fs);
+  assert.deepEqual(c.adventures.map((a) => a.name), ['Three', 'Two', 'One']);
 });

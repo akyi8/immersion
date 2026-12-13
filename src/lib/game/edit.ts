@@ -1,7 +1,7 @@
 import { freePath } from '../archive.ts';
 import { splitHeader, withHeader } from '../world.ts';
 import { newElement, readElement, withChanges, writeElement, type Element } from './elements.ts';
-import { bookTree, isExpansion, keyOf, pathIn, refOf, sourceOf, type Game, type Origin, type Placed, type Source } from './game.ts';
+import { bookTree, isExpansion, keyOf, type BookOrigin, pathIn, refOf, sourceOf, type Game, type Origin, type Placed, type Source } from './game.ts';
 
 /**
  * Changing a game's files (code review, November 21, item C6). Everything here writes to
@@ -77,6 +77,29 @@ export async function addDivision(game: Game, origin: Origin, name: string): Pro
   const list = shown ?? (Array.isArray(was) ? was.map(String) : []);
   await book.fs.writeText(file, withHeader(text, { divisions: [...list, key.slice(key.indexOf(':') + 1)] }));
   return key;
+}
+
+/**
+ * Writes a book's divisions in a new order (Mike, December 13, 2026): `divKey` moves to
+ * stand before `before`, or to the end when `before` is null. The list written is the
+ * order the book shows now, so a world's book keeps the base game's divisions around its
+ * own, named with `engine:` where the world has no file for them. In a world's book only
+ * the world's own divisions move, because the base game sets the order of its own.
+ */
+export async function placeDivision(game: Game, origin: BookOrigin, divKey: string, before: string | null): Promise<void> {
+  const book = origin === 'engine' ? game.engine : game.world;
+  const tree = bookTree(game, origin);
+  if (!book || !tree) throw new Error('This book has no folder to write in.');
+  const ref = (p: Placed) => (origin === 'world' && p.origin === 'engine' ? `engine:${refOf(p.element)}` : refOf(p.element));
+  const order = tree.divisions.map((d) => d.placed);
+  const moving = order.find((p) => p.key === divKey);
+  if (!moving || divKey === before) return;
+  const rest = order.filter((p) => p.key !== divKey);
+  const at = before ? rest.findIndex((p) => p.key === before) : -1;
+  rest.splice(at < 0 ? rest.length : at, 0, moving);
+  const file = pathIn(book, 'book.md');
+  const text = (await book.fs.exists(file)) ? await book.fs.readText(file) : '';
+  await book.fs.writeText(file, withHeader(text, { divisions: rest.map(ref) }));
 }
 
 /**

@@ -223,6 +223,21 @@ export async function createAdventure(fs: WorldFs, campaign: Campaign, name: str
   return path;
 }
 
+/**
+ * Puts an adventure in a new place in its campaign (Mike, December 13, 2026): before the
+ * adventure at `before`, or last when `before` is null. The adventures are numbered 1, 2,
+ * 3 in their new order in each card's `order:`, and only the cards whose number changed
+ * are written, so a move touches as few files as it can.
+ */
+export async function placeAdventure(fs: WorldFs, campaign: Campaign, path: string, before: string | null): Promise<void> {
+  const moving = campaign.adventures.find((a) => a.path === path);
+  if (!moving || path === before) return;
+  const list = campaign.adventures.filter((a) => a.path !== path);
+  const at = before ? list.findIndex((a) => a.path === before) : -1;
+  list.splice(at < 0 ? list.length : at, 0, moving);
+  for (const [i, a] of list.entries()) if (a.order !== i + 1) await setFacts(fs, `${a.path}/adventure.md`, { order: i + 1 });
+}
+
 /** Starts a session: its log, and its plan too when the writer runs the game. Returns the session's stem. */
 export async function createSession(fs: WorldFs, campaign: Campaign, adventure: Adventure, name: string, today: string): Promise<string> {
   const stem = await freePath(fs, adventure.path, name, async (p) => (await fs.exists(`${p}.log.md`)) || (await fs.exists(`${p}.plan.md`)));

@@ -21,6 +21,7 @@
     onOpen,
     onMoveRule,
     onMoveSection,
+    onMoveDivision,
     names,
     onAddRule,
     onAddSection,
@@ -41,6 +42,8 @@
     iconOf?: (...labels: string[]) => string | null;
     onMoveRule: (rule: string, from: string, to: string, before: string | null) => void;
     onMoveSection: (section: string, from: string | null, to: string, before: string | null) => void;
+    /** Moves a division before another, or to the end when `before` is null (Mike, December 13, 2026). */
+    onMoveDivision?: (division: string, before: string | null) => void;
     /** The name of an origin: the engine, the world, or an expansion. */
     names: (origin: string) => string;
     onAddRule: (section: string, name: string) => Promise<void>;
@@ -77,8 +80,9 @@
   }
 
   // Dragging: a rule onto a rule lands before it, onto a section at its end; a section
-  // onto a section lands before it, onto a division at its end.
-  type Drag = { type: 'rule' | 'section'; key: string; from: string | null };
+  // onto a section lands before it, onto a division at its end; a division onto a
+  // division lands before it, and onto the new-division line at the end of the book.
+  type Drag = { type: 'rule' | 'section' | 'division'; key: string; from: string | null };
   let drag = $state<Drag | null>(null);
   let over = $state<{ key: string; mode: 'before' | 'into' } | null>(null);
 
@@ -87,7 +91,7 @@
     e.dataTransfer?.setData('text/plain', d.key);
     if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
   }
-  function hover(e: DragEvent, key: string, accepts: 'rule' | 'section', mode: 'before' | 'into') {
+  function hover(e: DragEvent, key: string, accepts: Drag['type'], mode: 'before' | 'into') {
     if (!drag || drag.type !== accepts || drag.key === key) return;
     e.preventDefault();
     over = { key, mode };
@@ -217,11 +221,15 @@
     aria-expanded={expanded.has(key)}
     tabindex="-1"
     style="--depth: 0"
-    ondragover={(e) => !d.catalog.length && hover(e, key, 'section', 'into')}
+    draggable={!!onMoveDivision}
+    ondragstart={(e) => start(e, { type: 'division', key, from: null })}
+    ondragend={end}
+    ondragover={(e) => (drag?.type === 'division' ? hover(e, key, 'division', 'before') : !d.catalog.length && hover(e, key, 'section', 'into'))}
     ondragleave={() => over?.key === key && (over = null)}
     ondrop={(e) => {
       e.preventDefault();
       if (drag?.type === 'section') onMoveSection(drag.key, drag.from, key, null);
+      else if (drag?.type === 'division') onMoveDivision?.(drag.key, key);
       end();
     }}>
     <button type="button" class="twist" aria-label={expanded.has(key) ? 'Close' : 'Open'} onclick={() => toggle(key)}>{expanded.has(key) ? '▾' : '▸'}</button>
@@ -291,7 +299,17 @@
     {#if adding?.type === 'division'}
       {@render adder('division', DIVS, 0)}
     {:else}
-      <button type="button" class="new-division" onclick={() => startAdding('division')}>+ New {divisionWord}</button>
+      <button
+        type="button"
+        class="new-division {mark(DIVS)}"
+        onclick={() => startAdding('division')}
+        ondragover={(e) => hover(e, DIVS, 'division', 'before')}
+        ondragleave={() => over?.key === DIVS && (over = null)}
+        ondrop={(e) => {
+          e.preventDefault();
+          if (drag?.type === 'division') onMoveDivision?.(drag.key, null);
+          end();
+        }}>+ New {divisionWord}</button>
     {/if}
   {/if}
   {#each tree.back as s (s.placed.key)}{@render section(s, null, 0, false)}{/each}
@@ -413,6 +431,7 @@
     color: var(--muted);
   }
   .new-division {
+    position: relative;
     display: block;
     width: 100%;
     text-align: left;
@@ -421,6 +440,14 @@
     background: none;
     border: 0;
     padding: 6px 10px 6px 26px;
+  }
+  .new-division.drop-before::before {
+    content: '';
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: -1px;
+    border-top: 2px solid var(--structure);
   }
   .new-division:hover {
     color: var(--text);

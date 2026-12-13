@@ -4,7 +4,7 @@ import { MemoryFs } from '../fs/memory.ts';
 import { merge3 } from '../editor/merge.ts';
 import { bookTree, loadGame, type Game, type Placed } from './game.ts';
 import type { Element } from './elements.ts';
-import { addDivision, addElement, archiveElement, makeWorldTwin, placeRule, placeSection, saveElement, type Save } from './edit.ts';
+import { addDivision, addElement, placeDivision, archiveElement, makeWorldTwin, placeRule, placeSection, saveElement, type Save } from './edit.ts';
 
 const kindFile = (name: string) => `---\nname: ${name}\nfields: []\n---\n`;
 const el = (kind: string, name: string, more = '', body = '') => `---\nname: ${name}\nkind: ${kind}\ntags: [ ${kind} ]\n${more}---\n${body ? `\n${body}\n` : ''}`;
@@ -145,4 +145,25 @@ test('a new division goes after the last one, in the base game and in a world', 
   // The world's book follows the base game's and adds its own division at the end.
   assert.deepEqual(bookTree(game, 'world')!.divisions.map((d) => d.placed.element.name), ['The Protagonist', 'The Narrator', 'Sea Lore']);
   assert.match(await f.world.readText('game/book.md'), /division\/sea-lore/);
+});
+
+test('a division moves to a new place in its book, and a world keeps the base game\'s divisions around its own', async () => {
+  const f = files();
+  let game = await open(f);
+  await addDivision(game, 'engine', 'The Narrator');
+  game = await open(f);
+  await addDivision(game, 'engine', 'The Aspects');
+  game = await open(f);
+  const names = (g: Game, o: 'engine' | 'world') => bookTree(g, o)!.divisions.map((d) => d.placed.element.name);
+  await placeDivision(game, 'engine', 'engine:division/the-aspects', 'engine:division/the-protagonist');
+  game = await open(f);
+  assert.deepEqual(names(game, 'engine'), ['The Aspects', 'The Protagonist', 'The Narrator']);
+  await placeDivision(game, 'engine', 'engine:division/the-aspects', null);
+  game = await open(f);
+  assert.deepEqual(names(game, 'engine'), ['The Protagonist', 'The Narrator', 'The Aspects']);
+  await addDivision(game, 'world', 'Sea Lore');
+  game = await open(f);
+  await placeDivision(game, 'world', 'world:division/sea-lore', 'engine:division/the-narrator');
+  game = await open(f);
+  assert.deepEqual(names(game, 'world'), ['The Protagonist', 'Sea Lore', 'The Narrator', 'The Aspects']);
 });

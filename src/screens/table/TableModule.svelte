@@ -10,7 +10,7 @@
   import { views } from '../../lib/view.svelte';
   import { defaultShape } from '../../lib/index/frame';
   import { createEntry, likelyCategory } from '../../lib/index/create';
-  import { TABLE_DIR, createAdventure, createCampaign, archivePath, archiveSession, createSession, readTable, renameBook, sessionOf, setFacts, type Adventure, type Campaign, type Role, type Session } from '../../lib/table/index';
+  import { TABLE_DIR, createAdventure, createCampaign, archivePath, archiveSession, createSession, placeAdventure, readTable, renameBook, sessionOf, setFacts, type Adventure, type Campaign, type Role, type Session } from '../../lib/table/index';
   import Panes from '../Panes.svelte';
   import Dialog from '../shelf/Dialog.svelte';
   import EntryView from '../world/EntryView.svelte';
@@ -312,12 +312,44 @@
         await archiveSession(fs, t.s);
       } else await archivePath(fs, t.path);
     };
+    // An adventure moves up and down within its campaign (Mike, December 13, 2026).
+    const moves: MenuEntry[] = [];
+    if (t.kind === 'adventure') {
+      const list = t.c.adventures;
+      const i = list.findIndex((a) => a.path === t.a.path);
+      if (i > 0) moves.push({ label: 'Move up', run: () => void moveAdventure(t.c, t.a.path, list[i - 1].path) });
+      if (i < list.length - 1) moves.push({ label: 'Move down', run: () => void moveAdventure(t.c, t.a.path, list[i + 2]?.path ?? null) });
+    }
     return [
       { label: 'Rename', run: rename },
+      ...moves,
       ...(t.kind === 'rulebook' || t.kind === 'handout' ? [{ label: 'Open in a new window', run: () => toWindow(t.path) }] : []),
       'separator',
       { label: 'Archive', run: () => start({ kind: 'archive', what: t.kind, was: name, run: archive }) },
     ];
+  }
+
+  async function moveAdventure(c: Campaign, path: string, before: string | null) {
+    problem = '';
+    try {
+      await placeAdventure(fs, c, path, before);
+      await refresh();
+    } catch (e) {
+      problem = errorText(e);
+    }
+  }
+  // Dragging an adventure onto another in the same campaign puts it in that one's place.
+  let dragging = $state<{ c: string; a: string } | null>(null);
+  let dropOn = $state<string | null>(null);
+  function dropAdventure(c: Campaign, onto: Adventure) {
+    const d = dragging;
+    dragging = null;
+    dropOn = null;
+    if (!d || d.c !== c.path || d.a === onto.path) return;
+    const from = c.adventures.findIndex((a) => a.path === d.a);
+    const to = c.adventures.findIndex((a) => a.path === onto.path);
+    // Moving down lands after the adventure it was dropped on, as Move down does.
+    void moveAdventure(c, d.a, from < to ? (c.adventures[to + 1]?.path ?? null) : onto.path);
   }
 
   function rowMenu(e: MouseEvent, t: Thing, below = false) {
@@ -356,7 +388,30 @@
           {@render more({ kind: 'campaign', c }, c.name)}
         </div>
         {#each c.adventures as a (a.path)}
-          <div class="head d1">
+          {@const at = c.adventures.indexOf(a)}
+          {@const fromAt = dragging?.c === c.path ? c.adventures.findIndex((x) => x.path === dragging?.a) : -1}
+          <div
+            class="head d1"
+            class:drop-up={dropOn === a.path && fromAt > at}
+            class:drop-down={dropOn === a.path && fromAt >= 0 && fromAt < at}
+            role="presentation"
+            draggable="true"
+            ondragstart={(e) => {
+              dragging = { c: c.path, a: a.path };
+              e.dataTransfer?.setData('text/plain', a.name);
+              if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+            }}
+            ondragend={() => ((dragging = null), (dropOn = null))}
+            ondragover={(e) => {
+              if (dragging?.c !== c.path || dragging.a === a.path) return;
+              e.preventDefault();
+              dropOn = a.path;
+            }}
+            ondragleave={() => dropOn === a.path && (dropOn = null)}
+            ondrop={(e) => {
+              e.preventDefault();
+              dropAdventure(c, a);
+            }}>
             <button type="button" class="item fold" aria-expanded={!shut.includes(a.path)} onclick={() => fold(a.path)} oncontextmenu={(e) => rowMenu(e, { kind: 'adventure', c, a })}>
               <span><span class="arrow" aria-hidden="true">{shut.includes(a.path) ? '▸' : '▾'}</span> {a.name}</span>
             </button>
@@ -575,6 +630,12 @@
   .head {
     display: flex;
     align-items: stretch;
+  }
+  .head.drop-up {
+    box-shadow: inset 0 2px 0 var(--structure);
+  }
+  .head.drop-down {
+    box-shadow: inset 0 -2px 0 var(--structure);
   }
   .item {
     flex: 1;
