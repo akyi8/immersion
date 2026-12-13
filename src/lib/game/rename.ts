@@ -1,6 +1,6 @@
 import { splitHeader, withHeader } from '../world.ts';
 import { slugify } from './elements.ts';
-import { keyOf, pathIn, refOf, sourceOf, type Game, type Origin, type Placed, type Source } from './game.ts';
+import { CHOICES, keyOf, pathIn, refOf, sourceOf, type Game, type Origin, type Placed, type Source } from './game.ts';
 
 /**
  * A game element's file follows its name (Mike, December 13, 2026). Renaming a chapter,
@@ -140,12 +140,12 @@ async function pointers(game: Game, map: Map<string, string>, sources: Source[],
         if (changed) edit(plan, src, 'book.md', field, next);
       }
     }
-    const gameMd = pathIn(src, 'game.md');
+    const gameMd = pathIn(src, CHOICES);
     if (src.origin === 'world' && (await src.fs.exists(gameMd))) {
       const list = asList(splitHeader(await src.fs.readText(gameMd)).header.set_aside);
       if (list) {
         const next = list.map((r) => retarget(r, 'engine', map) ?? r);
-        if (next.some((r, i) => r !== list[i])) edit(plan, src, 'game.md', 'set_aside', next);
+        if (next.some((r, i) => r !== list[i])) edit(plan, src, CHOICES, 'set_aside', next);
       }
     }
   }

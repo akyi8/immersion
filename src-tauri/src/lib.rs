@@ -20,11 +20,14 @@ use tauri::{AppHandle, Emitter, Manager, State};
 #[derive(Default)]
 struct OpenWorld(Mutex<Option<PathBuf>>);
 
-/// The engine folder the open world's game is built on, if any (Cerys, November 7). It
-/// lives in the library beside the worlds, holds the core elements every game shares, and
-/// is read and written through its own commands so a world never reaches outside itself.
+/// The engine folders the open world's games are built on (Cerys, November 7). Each lives
+/// in the library beside the worlds, holds the core elements every game built on it shares,
+/// and is read and written through its own commands so a world never reaches outside
+/// itself. A world can stand on two at once, a base RPG and a base CRPG (Mike, December
+/// 13, 2026), so each command names the engine it reaches by its path from the library's
+/// top, and only an engine opened here can be reached.
 #[derive(Default)]
-struct OpenEngine(Mutex<Option<PathBuf>>);
+struct OpenEngine(Mutex<Vec<(String, PathBuf)>>);
 
 /// Watches the open world folder. Dropping it stops the watching.
 #[derive(Default)]
@@ -354,10 +357,10 @@ fn sync_in_background(app: &AppHandle, root: Option<PathBuf>) {
         return;
     }
     let you = you_file(app);
-    let engine = engine_path(app);
+    let engines = engine_paths(app);
     in_background(move || {
         let name = root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let _ = sync_with_engine(&root, &name, you.as_deref(), engine.as_deref());
+        let _ = sync_with_engine(&root, &name, you.as_deref(), &engines);
     });
 }
 
@@ -733,82 +736,86 @@ async fn sync_library(app: AppHandle) -> Result<SyncReport, String> {
 /// repository, such as a Claude session's unfinished work, are never committed. A
 /// conflict stops the sync and is reported, and nothing is merged by guesswork.
 fn sync_folder(root: &Path, name: &str, you: Option<&Path>) -> SyncReport {
-    sync_with_engine(root, name, you, None)
+    sync_with_engine(root, name, you, &[])
 }
 
-/// Syncs a world, `immersion.md`, and the engine its game is built on, in one commit.
-fn sync_with_engine(root: &Path, name: &str, you: Option<&Path>, engine: Option<&Path>) -> SyncReport {
+/// Syncs a world, `immersion.md`, and the engines its games are built on, in one commit.
+fn sync_with_engine(root: &Path, name: &str, you: Option<&Path>, engines: &[PathBuf]) -> SyncReport {
     let mut specs = vec![".".to_string()];
     specs.extend(you.and_then(|f| repo_spec(root, f)));
-    specs.extend(engine.filter(|e| e.is_dir()).and_then(|e| repo_relative(root, e)).map(|rel| format!(":(top,literal){rel}")));
+    for engine in engines.iter().filter(|e| e.is_dir()) {
+        specs.extend(repo_relative(root, engine).map(|rel| format!(":(top,literal){rel}")));
+    }
     sync_paths(root, &specs, &format!("Immersion: {name}"))
 }
 
-fn engine_path(app: &AppHandle) -> Option<PathBuf> {
-    app.state::<OpenEngine>().0.lock().unwrap().clone()
+fn engine_paths(app: &AppHandle) -> Vec<PathBuf> {
+    app.state::<OpenEngine>().0.lock().unwrap().iter().map(|(_, p)| p.clone()).collect()
 }
 
-/// Opens the engine a world's game names, given as a path from the library's top, such
-/// as `games/example-engine`, or closes it with none. The engine must be inside the
-/// library and hold an `engine.md`.
+/// Opens an engine a world's game names, given as a path from the library's top, such as
+/// `games/example-engine`, beside any already open, or closes them all with none. The
+/// engine must be inside the library and hold an `engine.md`.
 #[tauri::command]
 fn open_engine(rel: Option<String>, state: State<OpenEngine>, app: AppHandle) -> Result<(), String> {
     let Some(rel) = rel.filter(|r| !r.trim().is_empty()) else {
-        *state.0.lock().unwrap() = None;
+        state.0.lock().unwrap().clear();
         return Ok(());
     };
     let Some(lib) = load_settings(&app).library.map(PathBuf::from) else {
-        *state.0.lock().unwrap() = None;
         return Err("The engine is found through the library, and this computer has no library yet.".to_string());
     };
     let folder = inside(&lib, &rel)?;
     if !folder.join("engine.md").is_file() {
-        *state.0.lock().unwrap() = None;
         return Err(format!("{rel} has no engine.md, so it is not an engine folder"));
     }
-    *state.0.lock().unwrap() = Some(folder);
+    let mut open = state.0.lock().unwrap();
+    open.retain(|(r, _)| r != &rel);
+    open.push((rel, folder));
     Ok(())
 }
 
-fn engine_root(state: &State<OpenEngine>) -> Result<PathBuf, String> {
-    state.0.lock().unwrap().clone().ok_or_else(|| "No engine is open".to_string())
+/// The folder of an engine opened here, by the path from the library's top it was opened with.
+fn engine_root(state: &State<OpenEngine>, engine: &str) -> Result<PathBuf, String> {
+    let open = state.0.lock().unwrap();
+    open.iter().find(|(r, _)| r == engine).map(|(_, p)| p.clone()).ok_or_else(|| format!("The engine {engine} is not open"))
 }
 
 #[tauri::command]
-fn engine_read_text(rel: String, state: State<OpenEngine>) -> Result<String, String> {
-    let path = inside(&engine_root(&state)?, &rel)?;
+fn engine_read_text(engine: String, rel: String, state: State<OpenEngine>) -> Result<String, String> {
+    let path = inside(&engine_root(&state, &engine)?, &rel)?;
     fs::read_to_string(&path).map_err(|e| format!("Could not read {rel}: {e}"))
 }
 
 #[tauri::command]
-fn engine_read_dir(rel: String, state: State<OpenEngine>) -> Result<Vec<DirEntry>, String> {
-    list_dir(&inside(&engine_root(&state)?, &rel)?, &rel)
+fn engine_read_dir(engine: String, rel: String, state: State<OpenEngine>) -> Result<Vec<DirEntry>, String> {
+    list_dir(&inside(&engine_root(&state, &engine)?, &rel)?, &rel)
 }
 
 #[tauri::command]
-fn engine_exists(rel: String, state: State<OpenEngine>) -> bool {
-    engine_root(&state).and_then(|r| inside(&r, &rel)).map(|p| p.exists()).unwrap_or(false)
+fn engine_exists(engine: String, rel: String, state: State<OpenEngine>) -> bool {
+    engine_root(&state, &engine).and_then(|r| inside(&r, &rel)).map(|p| p.exists()).unwrap_or(false)
 }
 
 #[tauri::command]
-fn engine_write_text(rel: String, content: String, state: State<OpenEngine>) -> Result<(), String> {
-    save_file(&inside(&engine_root(&state)?, &rel)?, &rel, content)
+fn engine_write_text(engine: String, rel: String, content: String, state: State<OpenEngine>) -> Result<(), String> {
+    save_file(&inside(&engine_root(&state, &engine)?, &rel)?, &rel, content)
 }
 
 /// Copies a picture into the engine as the image for `stem`, such as a core rule's
 /// header picture beside its file. Returns the picture's path inside the engine.
 #[tauri::command]
-fn engine_set_image(stem: String, source: String, state: State<OpenEngine>) -> Result<String, String> {
-    let root = engine_root(&state)?;
+fn engine_set_image(engine: String, stem: String, source: String, state: State<OpenEngine>) -> Result<String, String> {
+    let root = engine_root(&state, &engine)?;
     let target = place_image(&inside(&root, &stem)?, Path::new(&source))?;
     Ok(target.strip_prefix(&root).unwrap_or(&target).to_string_lossy().replace('\\', "/"))
 }
 
 /// Moves a file inside the engine, such as a picture taken away into its archive.
 #[tauri::command]
-fn engine_move(from: String, to: String, state: State<OpenEngine>) -> Result<(), String> {
+fn engine_move(engine: String, from: String, to: String, state: State<OpenEngine>) -> Result<(), String> {
     let _mine = FILES.read().unwrap_or_else(|e| e.into_inner());
-    let root = engine_root(&state)?;
+    let root = engine_root(&state, &engine)?;
     let source = inside(&root, &from)?;
     let target = inside(&root, &to)?;
     if target.exists() {
@@ -899,8 +906,8 @@ async fn sync_world(name: String, state: State<'_, OpenWorld>, app: AppHandle) -
     }
     let root = root(&state)?;
     let you = you_file(&app);
-    let engine = engine_path(&app);
-    tauri::async_runtime::spawn_blocking(move || sync_with_engine(&root, &name, you.as_deref(), engine.as_deref())).await.map_err(|e| e.to_string())
+    let engines = engine_paths(&app);
+    tauri::async_runtime::spawn_blocking(move || sync_with_engine(&root, &name, you.as_deref(), &engines)).await.map_err(|e| e.to_string())
 }
 
 /// Syncs `immersion.md` now and says how it went.
@@ -1357,9 +1364,16 @@ const ENGINE_PREFIX: &str = "@engine/";
 
 fn serve_world_file(app: &AppHandle, uri_path: &str) -> Response<Vec<u8>> {
     let rel = percent_encoding::percent_decode_str(uri_path).decode_utf8_lossy().into_owned();
-    // The open engine's pictures, such as a core rule's header, are served under `@engine/`.
+    // An open engine's pictures, such as a core rule's header, are served under
+    // `@engine/`, then the engine's path from the library's top with its slashes encoded,
+    // then the picture's path inside the engine.
     let (root, rel) = match rel.trim_start_matches('/').strip_prefix(ENGINE_PREFIX) {
-        Some(rest) => (engine_path(app), rest.to_string()),
+        Some(rest) => {
+            let (engine, path) = rest.split_once('/').unwrap_or((rest, ""));
+            let engine = percent_encoding::percent_decode_str(engine).decode_utf8_lossy().into_owned();
+            let open = app.state::<OpenEngine>().0.lock().unwrap().iter().find(|(r, _)| r == &engine).map(|(_, p)| p.clone());
+            (open, path.to_string())
+        }
         None => (app.state::<OpenWorld>().0.lock().unwrap().clone(), rel),
     };
     let found = root
@@ -1419,7 +1433,7 @@ pub fn run() {
                 if let Some(root) = open {
                     if load_settings(app).git_sync {
                         let name = root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                        let _ = sync_with_engine(&root, &name, you_file(app).as_deref(), engine_path(app).as_deref());
+                        let _ = sync_with_engine(&root, &name, you_file(app).as_deref(), &engine_paths(app));
                     }
                 }
             }
@@ -1704,7 +1718,7 @@ mod tests {
         std::fs::create_dir_all(engine.join("elements")).unwrap();
         std::fs::write(engine.join("engine.md"), "# Example Engine\n").unwrap();
         std::fs::write(engine.join("elements").join("rope.md"), "---\nname: Rope\n---\n").unwrap();
-        assert_eq!(super::sync_with_engine(&world, "Ashfall", Some(&you), Some(&engine)).state, "synced");
+        assert_eq!(super::sync_with_engine(&world, "Ashfall", Some(&you), &[engine.clone()]).state, "synced");
         let last = g(&here, &["show", "--name-only", "--pretty=format:%s", "HEAD"]);
         assert!(last.contains("games/example-engine/engine.md") && last.contains("games/example-engine/elements/rope.md") && !last.contains("notes.md"));
 

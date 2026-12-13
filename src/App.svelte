@@ -9,7 +9,9 @@
   import { inDesktopApp } from './lib/runtime';
   import type { WorldFs } from './lib/fs/types';
   import type { Library } from './lib/library/types';
+  import type { Module } from './lib/nav.svelte';
   import { loadWorld, type World } from './lib/world';
+  import { modernizeWorld } from './lib/migrate';
   import { applyTheme, type Mode, type ThemeSpec } from './lib/theme';
   import { mode } from './lib/mode.svelte';
   import { buildWikiIndex, type WikiIndex } from './lib/index/wiki';
@@ -25,7 +27,7 @@
   import { readerPage, setWindowWorld } from './lib/windows';
   import { account } from './lib/account.svelte';
   import { ui } from './lib/ui.svelte';
-  import { splitHeader, withHeader } from './lib/world';
+  import { describeWorld, splitHeader, withHeader } from './lib/world';
   import Settings from './screens/Settings.svelte';
   import realWorld from './assets/real-world.jpg';
   import WorldDetails from './screens/shelf/WorldDetails.svelte';
@@ -115,6 +117,8 @@
 
   async function enter(source: WorldFs) {
     try {
+      // Folders named for the old Game and Table modules take their new names first.
+      await modernizeWorld(source).catch((e) => noteTrouble('modernize', e));
       fs = source;
       world = await loadWorld(source);
       index = null;
@@ -167,6 +171,46 @@
   }
 
   let openPath = $state('');
+  /** Where the next world opens, when another world sent the writer there. */
+  let startAt = $state<{ module: Module; pane: string } | null>(null);
+
+  /** Opens a world of the library, by its path from the library's top, at one of its panes. */
+  async function openAt(rel: string, module: Module, pane: string) {
+    if (!library) return;
+    const top = (await library.info()).path;
+    if (!top) return;
+    await saveAll();
+    // The screen closes before the other world opens, so it starts fresh at the pane.
+    startAt = { module, pane };
+    world = null;
+    index = null;
+    await open(`${top.replace(/[\\/]+$/, '')}/${rel}`);
+    startAt = null;
+  }
+
+  /**
+   * The bases a world can build its RPG or its CRPG on. An RPG offers the base games the
+   * library's other worlds already name. A CRPG offers those too, and every base CRPG on
+   * the Worlds page, since a new base CRPG has no world built on it yet.
+   */
+  async function engineChoices(module: 'rpg' | 'crpg'): Promise<string[]> {
+    if (!library) return [];
+    const worlds = await library.list();
+    const key = module === 'crpg' ? 'crpg_engine' : 'engine';
+    const found: string[] = [];
+    for (const w of worlds) {
+      const v = w.worldMd ? splitHeader(w.worldMd).header[key] : null;
+      if (typeof v === 'string' && v.trim()) found.push(v.trim());
+    }
+    if (module === 'crpg') {
+      const top = (await library.info()).path?.replace(/[\\/]+$/, '') ?? '';
+      for (const w of worlds) {
+        if (!w.worldMd || !top || !w.path.startsWith(top + '/')) continue;
+        if (describeWorld(w.worldMd).only === 'crpg') found.push(w.path.slice(top.length + 1));
+      }
+    }
+    return [...new Set(found)];
+  }
   $effect(() => {
     ui.world = openPath && world && phase !== 'shelf' ? { path: openPath, name: world.name } : null;
   });
@@ -391,12 +435,12 @@
     engineRel={world.engine}
     only={world.only}
     gameDir={world.gameDir}
+    crpgEngineRel={world.crpgEngine}
+    crpgDir={world.crpgDir}
     openEngine={(rel) => (library ? library.openEngine(rel) : Promise.resolve(null))}
-    engineChoices={async () => {
-      if (!library) return [];
-      const named = (await library.list()).map((w) => (w.worldMd ? splitHeader(w.worldMd).header.engine : null));
-      return [...new Set(named.filter((e): e is string => typeof e === 'string' && e.trim() !== '').map((e) => e.trim()))];
-    }}
+    engineChoices={(module) => engineChoices(module)}
+    onOpenWorld={(rel, module, pane) => void openAt(rel, module, pane)}
+    start={startAt}
   />
   {#if detailsFor && library}
     <WorldDetails

@@ -15,7 +15,7 @@
   import UpdateButton from '../UpdateButton.svelte';
   import { account } from '../../lib/account.svelte';
   import { ui } from '../../lib/ui.svelte';
-  import { JOURNAL_FOLDER, journalFile, splitHeader, withHeader } from '../../lib/world';
+  import { JOURNAL_FOLDER, journalFile, modernModule, splitHeader, withHeader } from '../../lib/world';
   import { baseGameFile } from '../../lib/game/base';
   import realWorld from '../../assets/real-world.jpg';
 
@@ -197,20 +197,26 @@
   const archived = $derived((worlds ?? []).filter(isArchived));
 
   // The lower shelf (Cerys, November 28): worlds kept to one module, which open straight
-  // into it. Real World, the journal, has only Story. A base game has only Game: it is an
-  // engine's folder with a `world.md` of its own. An engine some world names, and that has
-  // no `world.md` yet, is shown here too, and is given one the first time it is opened.
+  // into it. Real World, the journal, has only Story. A base RPG has only RPG, and a base
+  // CRPG only CRPG: each is an engine's folder with a `world.md` of its own. An engine some
+  // world names, and that has no `world.md` yet, is shown here too, and is given one the
+  // first time it is opened.
   const onlyOf = (w: ShelfWorld) => {
     if (w.journal) return 'story';
     const only = w.worldMd ? splitHeader(w.worldMd).header.only : null;
-    return typeof only === 'string' ? only : '';
+    return typeof only === 'string' ? modernModule(only) : '';
   };
   const shelved = $derived(active.filter((w) => !onlyOf(w)));
   const lowerWorlds = $derived(active.filter((w) => !!onlyOf(w)));
-  const MODULE_NAMES: Record<string, string> = { world: 'World', boards: 'Boards', story: 'Story', game: 'Game', table: 'Table' };
-  const engineOf = (w: ShelfWorld) => {
-    const e = w.worldMd ? splitHeader(w.worldMd).header.engine : null;
-    return typeof e === 'string' && e.trim() ? e.trim() : null;
+  const MODULE_NAMES: Record<string, string> = { world: 'World', boards: 'Boards', story: 'Story', rpg: 'RPG', 'rpg-campaign': 'RPG campaign', crpg: 'CRPG' };
+  /** The base RPG and the base CRPG a world names, each with its module. */
+  const enginesOf = (w: ShelfWorld): [string, 'rpg' | 'crpg'][] => {
+    if (!w.worldMd) return [];
+    const { header } = splitHeader(w.worldMd);
+    const out: [string, 'rpg' | 'crpg'][] = [];
+    if (typeof header.engine === 'string' && header.engine.trim()) out.push([header.engine.trim(), 'rpg']);
+    if (typeof header.crpg_engine === 'string' && header.crpg_engine.trim()) out.push([header.crpg_engine.trim(), 'crpg']);
+    return out;
   };
   /** Where an engine's folder is on this computer, from its path in the library. */
   const engineFolder = (rel: string) => {
@@ -220,23 +226,23 @@
     return `${lib}${sep}${rel.split('/').join(sep)}`;
   };
   const builtOn = $derived.by(() => {
-    const found = new Map<string, ShelfWorld[]>();
+    const found = new Map<string, { module: 'rpg' | 'crpg'; built: ShelfWorld[] }>();
     for (const w of [...active, ...archived]) {
-      const rel = w.missing ? null : engineOf(w);
-      if (rel) found.set(rel, [...(found.get(rel) ?? []), w]);
+      if (w.missing) continue;
+      for (const [rel, module] of enginesOf(w)) found.set(rel, { module, built: [...(found.get(rel)?.built ?? []), w] });
     }
     return found;
   });
   // Engines named by a world and not yet on the page themselves.
   const baseGames = $derived(
-    [...builtOn].filter(([rel]) => !!engineFolder(rel) && !(worlds ?? []).some((w) => w.path === engineFolder(rel))).map(([rel, built]) => ({ rel, built })),
+    [...builtOn].filter(([rel]) => !!engineFolder(rel) && !(worlds ?? []).some((w) => w.path === engineFolder(rel))).map(([rel, { module, built }]) => ({ rel, module, built })),
   );
-  async function openBaseGame(rel: string) {
+  async function openBaseGame(rel: string, module: 'rpg' | 'crpg') {
     const path = engineFolder(rel);
     if (!path) return;
     problem = '';
     try {
-      await library.add(path, baseGameFile(engineNames[rel] ?? rel.split('/').filter(Boolean).pop() ?? rel));
+      await library.add(path, baseGameFile(engineNames[rel] ?? rel.split('/').filter(Boolean).pop() ?? rel, module));
       onOpen(path);
     } catch (e) {
       problem = errorText(e);
@@ -370,15 +376,15 @@
       <h2 class="shelf-head">Game and journal</h2>
       <div class="strips">
         {#each baseGames as base (base.rel)}
-          <button type="button" class="strip" onclick={() => openBaseGame(base.rel)} title={base.rel}>
+          <button type="button" class="strip" onclick={() => openBaseGame(base.rel, base.module)} title={base.rel}>
             <span class="thumb book" aria-hidden="true">
               <svg width="30" height="30" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z" /><path d="M4 21V5" /><path d="M9 8h6M9 12h4" /></svg>
             </span>
             <span class="about">
               <span class="name">{engineNames[base.rel] ?? ''}</span>
-              <span class="does">The base game</span>
+              <span class="does">The base {base.module === 'crpg' ? 'CRPG' : 'RPG'}</span>
             </span>
-            <span class="opens">Game</span>
+            <span class="opens">{base.module === 'crpg' ? 'CRPG' : 'RPG'}</span>
           </button>
         {/each}
         {#each lowerWorlds as world (world.path)}

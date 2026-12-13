@@ -26,9 +26,9 @@ engine: ${SAMPLE_ENGINE}
 `,
     ...SAMPLE_GAME,
     'world.jpg': worldImage,
-    'table/the-fog-season/rules/example-engine.pdf': SAMPLE_RULEBOOK,
-    'table/the-fog-season/handouts/harbor_map.jpg': worldImage,
-    'table/the-fog-season/handouts/the-harbor-masters-notice.md': `---
+    'rpg-campaign/the-fog-season/rules/example-engine.pdf': SAMPLE_RULEBOOK,
+    'rpg-campaign/the-fog-season/handouts/harbor_map.jpg': worldImage,
+    'rpg-campaign/the-fog-season/handouts/the-harbor-masters-notice.md': `---
 name: The Harbor Master's Notice
 ---
 
@@ -37,8 +37,8 @@ By order of the harbor master, no boat leaves Harrowgate while the fog holds.
 > [!narrator]
 > The notice is forged. Tomas Reyes paid for it.
 `,
-    'table/the-fog-season/handouts/a-letter-from-tomas.pdf': SAMPLE_RULEBOOK,
-    'table/the-fog-season/campaign.md': `---
+    'rpg-campaign/the-fog-season/handouts/a-letter-from-tomas.pdf': SAMPLE_RULEBOOK,
+    'rpg-campaign/the-fog-season/campaign.md': `---
 name: The Fog Season
 role: gm
 game: own
@@ -47,12 +47,12 @@ links:
     url: https://example.com/harrowgate-characters
 ---
 `,
-    'table/the-fog-season/the-missing-ledger/adventure.md': `---
+    'rpg-campaign/the-fog-season/the-missing-ledger/adventure.md': `---
 name: The Missing Ledger
 order: 1
 ---
 `,
-    'table/the-fog-season/the-missing-ledger/session-1.plan.md': `---
+    'rpg-campaign/the-fog-season/the-missing-ledger/session-1.plan.md': `---
 name: The Ledger Goes Missing
 ---
 
@@ -67,7 +67,7 @@ Goal: put the ledger in play and let them meet Tomas Reyes angry.
 > [!narrator]
 > They do not. Wren took it, and she has not opened it.
 `,
-    'table/the-fog-season/the-missing-ledger/session-1.log.md': `---
+    'rpg-campaign/the-fog-season/the-missing-ledger/session-1.log.md': `---
 name: The Ledger Goes Missing
 played: 2026-11-05
 when: The first night of fog
@@ -81,13 +81,13 @@ Tomas Reyes met us at the Salt Market and was already shouting. His ledger is go
 
 We agreed to find it before the fog lifts.
 `,
-    'table/the-fog-season/the-missing-ledger/session-2.plan.md': `---
+    'rpg-campaign/the-fog-season/the-missing-ledger/session-2.plan.md': `---
 name: Low Water
 ---
 
 Goal: the mudflats, and the first real trouble.
 `,
-    'table/the-fog-season/the-missing-ledger/session-2.log.md': `---
+    'rpg-campaign/the-fog-season/the-missing-ledger/session-2.log.md': `---
 name: Low Water
 played: 2026-11-12
 when: The second night of fog

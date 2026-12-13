@@ -22,7 +22,8 @@ test('a base game opens on its own, with no world built on it', async () => {
 });
 
 test('a world can be kept to one module, and the journal is kept to Story', () => {
-  assert.equal(describeWorld(baseGameFile('Example Engine')).only, 'game');
+  assert.equal(describeWorld(baseGameFile('Example Engine')).only, 'rpg');
+  assert.equal(describeWorld(baseGameFile('Lucerne', 'crpg')).only, 'crpg');
   assert.equal(describeWorld(baseGameFile('Example Engine')).name, 'Example Engine');
   assert.equal(describeWorld('---\nname: Real World\njournal: true\n---\n').only, 'story');
   assert.equal(describeWorld('---\nname: Harrowgate\n---\n').only, '');

@@ -48,7 +48,7 @@ export class DiskLibrary implements Library {
     await invoke('open_engine', { rel });
     if (!rel) return null;
     const { EngineFs } = await import('../fs/engine');
-    return new EngineFs();
+    return new EngineFs(rel);
   }
 
   close(): Promise<void> {

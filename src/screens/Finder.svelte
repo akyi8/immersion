@@ -30,7 +30,9 @@
     worldName = '',
     engineRel = '',
     only = '',
-    gameDir = 'game',
+    gameDir = 'rpg',
+    crpgEngineRel = '',
+    crpgDir = 'crpg',
     openEngine = async () => null,
     onClose,
     onShowShelf,
@@ -42,12 +44,14 @@
     fs: WorldFs;
     nav: Navigator;
     storiesDir: string;
-    /** What the Game module needs to read the world's game, so its rules can be found. */
+    /** What the RPG and CRPG modules need to read the world's books, so their parts can be found. */
     worldName?: string;
     engineRel?: string;
     /** The one module this world opens in, or ''. */
     only?: string;
     gameDir?: string;
+    crpgEngineRel?: string;
+    crpgDir?: string;
     openEngine?: (rel: string | null) => Promise<GameFs | null>;
     onClose: () => void;
     onShowShelf: () => void;
@@ -74,8 +78,9 @@
     { kind: 'Go to', name: 'World', detail: 'The wiki', run: go(() => nav.show('world')) },
     { kind: 'Go to', name: 'Story', detail: 'Desk, drawer, and shelf', run: go(() => nav.show('story')) },
     { kind: 'Go to', name: 'Boards', detail: 'Timeline, series, and manuscripts', run: go(() => nav.show('boards')) },
-    { kind: 'Go to', name: 'Game', detail: "The game's rules", run: go(() => nav.show('game')) },
-    { kind: 'Go to', name: 'Table', detail: 'Campaigns and sessions', run: go(() => nav.show('table')) },
+    { kind: 'Go to', name: 'RPG', detail: "The tabletop RPG's rules", also: ['Game'], run: go(() => nav.show('rpg')) },
+    { kind: 'Go to', name: 'RPG campaign', detail: 'Campaigns and sessions', also: ['Table'], run: go(() => nav.show('rpg-campaign')) },
+    { kind: 'Go to', name: 'CRPG', detail: "The computer RPG's layers", run: go(() => nav.show('crpg')) },
     { kind: 'Go to', name: 'All worlds', detail: 'The Worlds page', run: go(() => onShowShelf()) },
     { kind: 'Open', name: 'Vault', detail: 'Encrypted stories', run: go(() => nav.openIn('story', '@vault')) },
     { kind: 'Open', name: 'Settings', detail: 'Look, writing and play, modules, files', run: go(() => (ui.settings = 'look')) },
@@ -84,10 +89,11 @@
     { kind: 'Open', name: 'Loading screen', detail: "This world's picture", run: go(() => onShowLoading()) },
     { kind: 'Do', name: 'Sync now', detail: 'Git', run: go(() => sync.retry()) },
   ];
-  const actions = allActions.filter((a) => a.kind !== 'Go to' || !['World', 'Story', 'Boards', 'Game', 'Table'].includes(a.name) || shown(a.name.toLowerCase()));
+  const MODULE_OF: Record<string, string> = { World: 'world', Story: 'story', Boards: 'boards', RPG: 'rpg', 'RPG campaign': 'rpg-campaign', CRPG: 'crpg' };
+  const actions = allActions.filter((a) => a.kind !== 'Go to' || !MODULE_OF[a.name] || shown(MODULE_OF[a.name]));
 
-  // Story, Boards, Game, and Table each show a wiki entry in a pane beside their own pages.
-  const BESIDE = ['story', 'boards', 'game', 'table'];
+  // Story, Boards, RPG, RPG campaign, and CRPG each show a wiki entry in a pane beside their own pages.
+  const BESIDE = ['story', 'boards', 'rpg', 'rpg-campaign', 'crpg'];
   function openEntry(id: string) {
     if (BESIDE.includes(nav.current.module) && nav.panes.length) nav.open(id);
     else nav.openIn('world', id);
@@ -123,36 +129,41 @@
         story = out;
       })
       .catch(() => {});
-    if (shown('game')) {
-      // A game's rules, sections, and elements, read the way the Game module reads them.
-      void (async () => {
-        let engine: Source | null = null;
-        if (engineRel) {
-          const efs = await openEngine(engineRel).catch(() => null);
-          if (efs) engine = { origin: 'engine', name: 'Engine', fs: efs, dir: '' };
-        }
-        const here = await baseGameHere(fs);
-        const loaded = here ? await loadGame(here.engine, here.world) : await loadGame(engine, { origin: 'world', name: worldName, fs, dir: gameDir });
-        const out: Findable[] = [];
-        const SKIP = new Set(['add-on', 'division']);
-        for (const p of loaded.elements) {
-          const kind = p.element.kind;
-          if (SKIP.has(kind) || !p.element.name) continue;
-          const from = p.origin === 'engine' ? 'Core' : p.origin === 'world' ? worldName : p.origin;
-          if (kind === 'module') out.push({ kind: 'Section', name: p.element.name, detail: from, run: go(() => nav.openIn('game', `@rule:${p.key}`)) });
-          else if (kind === 'chapter') out.push({ kind: 'Chapter', name: p.element.name, detail: from, run: go(() => nav.openIn('game', `@sec:${p.key}`)) });
-          else out.push({ kind: loaded.kinds.get(kind)?.name ?? kind, name: p.element.name, detail: from, run: go(() => nav.openIn('game', `@el:${p.key}`)) });
-        }
-        gameItems = out;
-      })().catch(() => {});
-    }
-    if (shown('table')) {
+    // An RPG's or a CRPG's rules, chapters, and elements, read the way its module reads them.
+    const bookItems = async (module: 'rpg' | 'crpg', rel: string, dir: string): Promise<Findable[]> => {
+      let engine: Source | null = null;
+      if (rel) {
+        const efs = await openEngine(rel).catch(() => null);
+        if (efs) engine = { origin: 'engine', name: 'Engine', fs: efs, dir: '' };
+      }
+      const here = only === module ? await baseGameHere(fs) : null;
+      const loaded = here ? await loadGame(here.engine, here.world) : await loadGame(engine, { origin: 'world', name: worldName, fs, dir });
+      const out: Findable[] = [];
+      const SKIP = new Set(['add-on', 'division']);
+      const label = module === 'crpg' ? 'CRPG' : 'RPG';
+      for (const p of loaded.elements) {
+        const kind = p.element.kind;
+        if (SKIP.has(kind) || !p.element.name) continue;
+        const from = `${label} · ${p.origin === 'engine' ? 'Core' : p.origin === 'world' ? worldName : p.origin}`;
+        if (kind === 'module') out.push({ kind: 'Section', name: p.element.name, detail: from, run: go(() => nav.openIn(module, `@rule:${p.key}`)) });
+        else if (kind === 'chapter') out.push({ kind: 'Chapter', name: p.element.name, detail: from, run: go(() => nav.openIn(module, `@sec:${p.key}`)) });
+        else out.push({ kind: loaded.kinds.get(kind)?.name ?? kind, name: p.element.name, detail: from, run: go(() => nav.openIn(module, `@el:${p.key}`)) });
+      }
+      return out;
+    };
+    void (async () => {
+      const out: Findable[] = [];
+      if (shown('rpg')) out.push(...(await bookItems('rpg', engineRel, gameDir).catch(() => [])));
+      if (shown('crpg')) out.push(...(await bookItems('crpg', crpgEngineRel, crpgDir).catch(() => [])));
+      gameItems = out;
+    })();
+    if (shown('rpg-campaign')) {
       void readTable(fs)
         .then((campaigns) => {
           const out: Findable[] = [];
-          const open = (id: string) => go(() => nav.openIn('table', id));
+          const open = (id: string) => go(() => nav.openIn('rpg-campaign', id));
           for (const c of campaigns) {
-            out.push({ kind: 'Campaign', name: c.name, detail: c.system || 'Table', run: open(c.card) });
+            out.push({ kind: 'Campaign', name: c.name, detail: c.system || 'RPG campaign', run: open(c.card) });
             out.push({ kind: 'Rumors', name: `Rumors in ${c.name}`, detail: 'Heard so far', also: ['Rumors'], run: open(`@rumors:${c.path}`) });
             for (const a of c.adventures) for (const s of a.sessions) if (s.log ?? s.plan) out.push({ kind: 'Session', name: s.name, detail: `${a.name} · ${c.name}`, run: open((s.log ?? s.plan)!) });
             for (const r of c.rules) out.push({ kind: 'Rulebook', name: r.name, detail: c.name, run: open(r.path) });

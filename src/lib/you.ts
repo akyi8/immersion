@@ -1,4 +1,4 @@
-import { splitHeader, withHeader } from './world.ts';
+import { modernModule, splitHeader, withHeader } from './world.ts';
 import { slugify } from './slug.ts';
 
 /**
@@ -40,18 +40,20 @@ export type BoardFont = 'theme' | 'cabin' | 'plex';
 
 /**
  * The modules the header shows (Cerys, November 7). World, Boards, and Story are on from
- * the start. Character, Play, Game, and Table serve fewer writers, so each waits until the
- * writer turns it on in Settings.
+ * the start. Character, Play, RPG, RPG campaign, and CRPG serve fewer writers, so each waits
+ * until the writer turns it on in Settings. Game became RPG and Table became RPG campaign on
+ * December 13, 2026 (Mike), and a list saved before then is read with the new names.
  */
-export type ModuleId = 'character' | 'play' | 'world' | 'boards' | 'story' | 'game' | 'table';
+export type ModuleId = 'character' | 'play' | 'world' | 'boards' | 'story' | 'rpg' | 'rpg-campaign' | 'crpg';
 export const MODULES: [ModuleId, string, string][] = [
   ['character', 'Character', 'Protagonists for play. Still being designed.'],
-  ['play', 'Play', 'Solo sessions with a narrator. Coming after the Game module.'],
+  ['play', 'Play', 'Solo sessions with a narrator. Coming after the RPG module.'],
   ['world', 'World', "The world's wiki."],
   ['boards', 'Boards', 'The timeline, series boards, and manuscript boards.'],
   ['story', 'Story', 'The desk, the drawer, and the shelf.'],
-  ['game', 'Game', "A game's rules, kept as separate elements, for writing a tabletop game."],
-  ['table', 'Table', 'Campaigns at a real table: sessions with a plan and a log, and the rumors heard along the way.'],
+  ['rpg', 'RPG', "A tabletop game's rules, kept as separate elements, for writing a tabletop RPG."],
+  ['rpg-campaign', 'RPG campaign', 'Campaigns at a real table: sessions with a plan and a log, and the rumors heard along the way.'],
+  ['crpg', 'CRPG', "A computer RPG's design, written as layers, each built on the ones below it."],
 ];
 export const DEFAULT_MODULES: ModuleId[] = ['world', 'boards', 'story'];
 export const BOARD_FONTS: [BoardFont, string, string][] = [
@@ -64,7 +66,7 @@ export const DEFAULT_LOOK: Look = { layout: 'classic', backdrop: true, autoEnter
 
 /** A list of modules in header order, keeping only real ones, or the defaults when none is left. */
 export function moduleList(value: unknown): ModuleId[] {
-  const wanted = Array.isArray(value) ? value.map(String) : [];
+  const wanted = Array.isArray(value) ? value.map((m) => modernModule(String(m))) : [];
   const list = MODULES.map(([id]) => id).filter((id) => wanted.includes(id));
   return list.length ? list : [...DEFAULT_MODULES];
 }

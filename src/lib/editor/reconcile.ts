@@ -3,7 +3,7 @@ import { merge3 } from './merge.ts';
 /**
  * What an open piece of text does when the same text arrives changed from outside,
  * such as from a Git pull or an assistant working in the same folder. It serves pages
- * that save through their own form, like the Game module's, where the editor holds one
+ * that save through their own form, like the RPG module's, where the editor holds one
  * part of a file. `lib/editor/autosave.ts` does the same for a page that is a whole file.
  *
  * `seed` is the text the editor last took from the file. `mine` is what the editor holds

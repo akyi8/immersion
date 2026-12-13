@@ -35,7 +35,7 @@
     onChange: (text: string) => void;
   } = $props();
 
-  // The names this text links, and what a click on one opens, come from the Game module.
+  // The names this text links, and what a click on one opens, come from the RPG module.
   const links = getContext<GameLinks | undefined>(GAME_LINKS);
   const pane = getContext<{ id: string } | undefined>(PANE);
   const scannerNow = () => (links && (!pane || links.linked(pane.id)) ? links.scanner : NO_LINKS);

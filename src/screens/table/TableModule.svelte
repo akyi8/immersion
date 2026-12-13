@@ -34,7 +34,7 @@
   import { tray } from '../../lib/table/tray.svelte';
 
   /**
-   * The Table module (Cerys, November 14): where a tabletop campaign is planned and
+   * The RPG campaign module (Cerys, November 14): where a tabletop campaign is planned and
    * recorded, by the game master who runs it or by a player in it. A campaign holds
    * adventures, an adventure holds sessions, and a session is a plan beside a log. The
    * files are described in `lib/table/index.ts`.
@@ -262,7 +262,7 @@
   }
 
   /**
-   * What can be done to a thing in the Table module, as one menu (Cerys, November 15). The
+   * What can be done to a thing in the RPG campaign module, as one menu (Cerys, November 15). The
    * same menu opens from a right click on its row, from the row's hover button, and from
    * its page's corner. Renaming is typing over the page's title, so Rename opens the page
    * with the cursor there. An adventure has no page, so it is renamed in a small form.
@@ -344,7 +344,7 @@
 <div class="table">
   <div class="side" class:floating={!!ui.full}>
     {#if !ui.full}
-    <nav class="sidebar" aria-label="Table">
+    <nav class="sidebar" aria-label="RPG campaign">
       {#snippet more(t: Thing, name: string)}
         <button type="button" class="plus more" aria-label="What can be done with {name}" title="Rename or archive" aria-haspopup="menu" onclick={(e) => rowMenu(e, t, true)}>⋯</button>
       {/snippet}
@@ -472,7 +472,7 @@
     </Panes>
   {:else}
     <main class="home sheet">
-      <h1>Table</h1>
+      <h1>RPG campaign</h1>
       <p>The campaigns played in {worldName}. A campaign holds adventures, and an adventure holds sessions. Each session keeps a log of what happened, and a plan beside it when you run the game.</p>
       {#if problem && !making}<p class="problem" role="alert">{problem}</p>{/if}
       <div class="cards">

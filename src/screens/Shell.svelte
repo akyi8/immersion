@@ -4,7 +4,7 @@
   import { gone } from '../lib/gone.svelte';
   import Pick from './Pick.svelte';
   import { mod, onMac, onShortcut } from '../lib/shortcuts';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { WikiIndex } from '../lib/index/wiki';
   import type { WorldFs } from '../lib/fs/types';
   import { Navigator, type Module } from '../lib/nav.svelte';
@@ -37,9 +37,13 @@
     onDetails,
     engineRel = '',
     only = '',
-    gameDir = 'game',
+    gameDir = 'rpg',
+    crpgEngineRel = '',
+    crpgDir = 'crpg',
     openEngine = async () => null,
     engineChoices = async () => [],
+    onOpenWorld = null,
+    start = null,
   }: {
     index: WikiIndex | null;
     fs: WorldFs;
@@ -55,17 +59,27 @@
     onTheme: () => void;
     /** Opens the world's name and tagline. */
     onDetails: () => void;
-    /** The engine this world's game is built on, as a path from the library's top. */
+    /** The base RPG this world's RPG is built on, as a path from the library's top. */
     engineRel?: string;
     /** The one module this world opens in, or '' for every module the writer has turned on. */
     only?: string;
     gameDir?: string;
+    /** The base CRPG this world's CRPG is built on, as a path from the library's top. */
+    crpgEngineRel?: string;
+    crpgDir?: string;
     openEngine?: (rel: string | null) => Promise<GameFs | null>;
-    /** The engines the library's other worlds build on, for a world starting its game. */
-    engineChoices?: () => Promise<string[]>;
+    /** The bases the library offers a world starting its RPG or its CRPG. */
+    engineChoices?: (module: 'rpg' | 'crpg') => Promise<string[]>;
+    /** Opens another world of the library at one of its panes, as a base CRPG's appendix opens its base RPG. */
+    onOpenWorld?: ((rel: string, module: 'rpg', pane: string) => void) | null;
+    /** Where the screen opens, when another world sent the writer here. */
+    start?: { module: Module; pane: string } | null;
   } = $props();
 
   const nav = new Navigator();
+  // Only where the screen first opens counts, so the first value is the one read.
+  const opening = untrack(() => start);
+  if (opening) nav.openIn(opening.module, opening.pane);
 
   // The quick finder (Cerys, October 31), from its button or Ctrl or Cmd and K anywhere.
   let finding = $state(false);
@@ -105,12 +119,13 @@
   const TABS = $derived(MODULES.filter(([id]) => (only ? id === only : account.look.modules.includes(id))).map(([id, label]) => [id, label] as [Module, string]));
   const COMING: Record<Module, string> = {
     character: 'The Character module gets its own design session first.',
-    play: 'Play is built after the Game module.',
+    play: 'Play is built after the RPG module.',
     story: '',
     world: '',
     boards: '',
-    game: '',
-    table: '',
+    rpg: '',
+    'rpg-campaign': '',
+    crpg: '',
   };
   // A module switched off while it is on screen gives way to the first one still shown.
   $effect(() => {
@@ -188,7 +203,7 @@
         {#each TABS as [module, label]}
           <button type="button" class:on={nav.current.module === module} aria-pressed={nav.current.module === module} onclick={() => (nav.current.module === module ? nav.panes.length && nav.setRow([]) : nav.show(module))}>{label}</button>
         {/each}
-        {#if !only}<button type="button" class="more-modules" aria-label="Show or hide modules" title="Show or hide modules, such as Game and Table" onclick={() => (ui.settings = 'modules')}>+</button>{/if}
+        {#if !only}<button type="button" class="more-modules" aria-label="Show or hide modules" title="Show or hide modules, such as RPG, RPG campaign, and CRPG" onclick={() => (ui.settings = 'modules')}>+</button>{/if}
       </nav>
     </div>
     <div class="right">
@@ -235,14 +250,32 @@
     {:else}
       <div class="waiting">Reading the world…</div>
     {/if}
-  {:else if nav.current.module === 'table'}
+  {:else if nav.current.module === 'rpg-campaign'}
     {#if index}
       <TableModule {index} {fs} {nav} {view} {worldName} {rebuild} />
     {:else}
       <div class="waiting">Reading the world…</div>
     {/if}
-  {:else if nav.current.module === 'game'}
-    <GameModule {fs} {nav} {index} {view} {rebuild} {worldName} {engineRel} {gameDir} {openEngine} {engineChoices} />
+  {:else if nav.current.module === 'rpg'}
+    <GameModule {fs} {nav} {index} {view} {rebuild} {worldName} {engineRel} {gameDir} {openEngine} engineChoices={() => engineChoices('rpg')} />
+  {:else if nav.current.module === 'crpg'}
+    {#key crpgEngineRel + '|' + crpgDir}
+      <GameModule
+        module="crpg"
+        {fs}
+        {nav}
+        {index}
+        {view}
+        {rebuild}
+        {worldName}
+        engineRel={crpgEngineRel}
+        gameDir={crpgDir}
+        rpgEngineRel={engineRel}
+        rpgDir={gameDir}
+        {openEngine}
+        engineChoices={() => engineChoices('crpg')}
+        {onOpenWorld} />
+    {/key}
   {:else}
     <div class="waiting">{COMING[nav.current.module]}</div>
   {/if}
@@ -259,7 +292,7 @@
 
 
 {#if finding && index}
-  <Finder {index} {fs} {nav} {storiesDir} {worldName} {engineRel} {only} {gameDir} {openEngine} onClose={() => (finding = false)} {onShowShelf} {onTheme} {onDetails} {onShowLoading} />
+  <Finder {index} {fs} {nav} {storiesDir} {worldName} {engineRel} {only} {gameDir} {crpgEngineRel} {crpgDir} {openEngine} onClose={() => (finding = false)} {onShowShelf} {onTheme} {onDetails} {onShowLoading} />
 {/if}
 
 <style>

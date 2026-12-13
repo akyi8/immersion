@@ -45,7 +45,7 @@ class Hover {
   /** The name the pointer rests on, and the link it carries. */
   anchor = $state<HTMLElement | null>(null);
   id = $state<string | null>(null);
-  /** The Game module says what a game term's card holds, while it is open. */
+  /** The RPG module says what a game term's card holds, while it is open. */
   game = $state.raw<((key: string) => CardFacts | null) | null>(null);
 
   show(anchor: HTMLElement, id: string) {

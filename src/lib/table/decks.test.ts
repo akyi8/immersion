@@ -12,7 +12,7 @@ test('the decks that come with the app are whole', () => {
 });
 
 test("a world's deck is a file that lists its cards", async () => {
-  const fs = new MemoryFs({ 'table/decks/fate-deck.md': '---\nname: Fate Deck\n---\n\n# Notes are skipped\n- Red Joker\n- 13 of Rams\n\n1. Black Joker\n', 'table/decks/empty.md': '\n' });
+  const fs = new MemoryFs({ 'rpg-campaign/decks/fate-deck.md': '---\nname: Fate Deck\n---\n\n# Notes are skipped\n- Red Joker\n- 13 of Rams\n\n1. Black Joker\n', 'rpg-campaign/decks/empty.md': '\n' });
   const decks = await readDecks(fs);
   assert.deepEqual(decks.map((d) => d.id), ['poker', 'tarot', 'fate-deck']);
   assert.deepEqual(decks[2], { id: 'fate-deck', name: 'Fate Deck', cards: ['Red Joker', '13 of Rams', 'Black Joker'], reversals: false });
@@ -34,9 +34,9 @@ test('a tarot card can come out reversed, and still leaves the deck', () => {
 
 test('a campaign remembers its draws', async () => {
   const fs = new MemoryFs({});
-  assert.deepEqual(await readDraws(fs, 'table/c'), {});
-  await writeDraws(fs, 'table/c', { poker: ['Ace of Spades', 'Red Joker'], tarot: [] });
-  assert.deepEqual(await readDraws(fs, 'table/c'), { poker: ['Ace of Spades', 'Red Joker'] });
-  await writeDraws(fs, 'table/c', {});
-  assert.deepEqual(await readDraws(fs, 'table/c'), {});
+  assert.deepEqual(await readDraws(fs, 'rpg-campaign/c'), {});
+  await writeDraws(fs, 'rpg-campaign/c', { poker: ['Ace of Spades', 'Red Joker'], tarot: [] });
+  assert.deepEqual(await readDraws(fs, 'rpg-campaign/c'), { poker: ['Ace of Spades', 'Red Joker'] });
+  await writeDraws(fs, 'rpg-campaign/c', {});
+  assert.deepEqual(await readDraws(fs, 'rpg-campaign/c'), {});
 });

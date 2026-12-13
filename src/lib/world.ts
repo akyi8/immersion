@@ -21,14 +21,18 @@ export interface World {
   icons: Record<string, string>;
   /**
    * The one module this world opens in, or '' for a world with every module (Cerys,
-   * November 28). The journal has only Story, and a base game only Game. Such a world
-   * opens straight into its module, with no opening page.
+   * November 28). The journal has only Story, a base RPG only RPG, and a base CRPG only
+   * CRPG. Such a world opens straight into its module, with no opening page.
    */
   only: string;
-  /** The engine this world's game is built on, as a path from the library's top, or ''. */
+  /** The base RPG this world's RPG is built on, as a path from the library's top, or ''. */
   engine: string;
-  /** The folder that holds this world's own game elements (Cerys, November 7). */
+  /** The folder that holds this world's own RPG elements (Cerys, November 7), `rpg` unless `world.md` says otherwise. */
   gameDir: string;
+  /** The base CRPG this world's CRPG is built on, as `crpg_engine:` in `world.md` names it, or ''. */
+  crpgEngine: string;
+  /** The folder that holds this world's own CRPG elements: `crpg`. */
+  crpgDir: string;
   /** How every entry's picture shows unless the entry says otherwise, or null to let the category decide. */
   pictures: Shape | null;
   /** How the world's own picture is framed in the Radiance layout's room, or null for centered. */
@@ -65,8 +69,16 @@ function text(value: unknown, fallback: string): string {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : fallback;
 }
 
+/**
+ * A module's name as it is now, for one written under its old name (Mike, December 13,
+ * 2026): Game is RPG and Table is RPG campaign, in the app and in the files.
+ */
+export function modernModule(id: string): string {
+  return id === 'game' ? 'rpg' : id === 'table' ? 'rpg-campaign' : id;
+}
+
 /** The modules a world can be kept to, as `only:` in its `world.md`. */
-const ONLY = ['world', 'boards', 'story', 'game', 'table'];
+const ONLY = ['world', 'boards', 'story', 'rpg', 'rpg-campaign', 'crpg'];
 
 /** What a `world.md` file says, with defaults for anything it leaves out. */
 export function describeWorld(worldMd: string): Omit<World, 'imagePath'> {
@@ -80,9 +92,11 @@ export function describeWorld(worldMd: string): Omit<World, 'imagePath'> {
     theme: themeFrom(header),
     journal: header.journal === true,
     daily: header.daily === true,
-    only: header.journal === true ? 'story' : ONLY.includes(String(header.only)) ? String(header.only) : '',
+    only: header.journal === true ? 'story' : ONLY.includes(modernModule(String(header.only))) ? modernModule(String(header.only)) : '',
     engine: text(header.engine, ''),
-    gameDir: text(header.game, 'game'),
+    gameDir: text(header.rpg, text(header.game, 'rpg')),
+    crpgEngine: text(header.crpg_engine, ''),
+    crpgDir: text(header.crpg, 'crpg'),
     pictures: readShape(header.pictures),
     roomFrame: readFrame(header.room_frame),
     // ICONS TRIAL: the icon each wiki category wears, by the category's folder.

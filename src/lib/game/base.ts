@@ -15,11 +15,12 @@ export async function baseGameHere(fs: GameFs): Promise<{ engine: Source; world:
   const name = (typeof header.name === 'string' && header.name.trim()) || /^#\s+(.+)$/m.exec(body)?.[1]?.trim() || 'Engine';
   return {
     engine: { origin: 'engine', name, fs, dir: '' },
-    world: { origin: 'world', name, fs: new MemoryFs({}), dir: 'game' },
+    world: { origin: 'world', name, fs: new MemoryFs({}), dir: 'rpg' },
   };
 }
 
-/** The `world.md` that puts an engine's folder on the Worlds page as a base game. */
-export function baseGameFile(name: string): string {
-  return `---\nname: ${JSON.stringify(name)}\ntagline: The base game\nonly: game\n---\n\n# ${name}\n\nThis folder is a base game. Immersion opens it with one module, Game, on the base game's own book.\n`;
+/** The `world.md` that puts an engine's folder on the Worlds page as a base RPG or a base CRPG. */
+export function baseGameFile(name: string, module: 'rpg' | 'crpg' = 'rpg'): string {
+  const word = module === 'crpg' ? 'CRPG' : 'RPG';
+  return `---\nname: ${JSON.stringify(name)}\ntagline: The base ${word}\nonly: ${module}\n---\n\n# ${name}\n\nThis folder is a base ${word}. Immersion opens it with one module, ${word}, on its own book.\n`;
 }

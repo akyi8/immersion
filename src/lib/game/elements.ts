@@ -2,7 +2,7 @@ import { Document, parseDocument, type YAMLMap } from 'yaml';
 import { splitHeader, withHeader } from '../world.ts';
 
 /**
- * The Game module's data (Cerys, November 7). A game's rules are kept as separate
+ * The RPG module's data (Cerys, November 7). A game's rules are kept as separate
  * elements, one markdown file each. An element is one aspect, such as a piece of gear or
  * a need, or one rule, such as a keyword. Its structured fields live in the file's YAML
  * header and its flavor text is the body, so the same file reads well in any editor and
@@ -259,7 +259,7 @@ export function newElement(name: string, kind: Kind, taken: Set<string>): Elemen
   return { path: `elements/${kind.id}/${id}.md`, id, name, kind: kind.id, tags: [kind.id], vendor: '', reskins: '', fields: {}, flavor: '' };
 }
 
-/** Reads `game.md`, where a world records the core elements it sets aside. */
+/** Reads `choices.md`, where a world records the core elements it sets aside. */
 export function readGameFile(source: string | null): { setAside: string[] } {
   if (!source) return { setAside: [] };
   const { header } = splitHeader(source);

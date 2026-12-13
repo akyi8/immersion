@@ -8,6 +8,9 @@
   import { hasLabel } from '../../lib/game/labels';
   import { baseGameHere } from '../../lib/game/base';
   import { fileIdFor, followName, healRefs, type Moved } from '../../lib/game/rename';
+  import AppendixPage, { type Appendix } from './AppendixPage.svelte';
+  import { MemoryFs } from '../../lib/fs/memory';
+  import { account } from '../../lib/account.svelte';
   import { familiesOf, familyAt, membersOf } from '../../lib/game/families';
   import { freePath } from '../../lib/archive';
   import { errorText } from '../../lib/errors';
@@ -35,6 +38,8 @@
     owned,
     OWNS,
     loadGame,
+    CHOICES,
+    printedText,
     pathIn,
     pictureOf,
     titled,
@@ -67,7 +72,7 @@
   import type { PictureChoice } from './GameBanner.svelte';
 
   /**
-   * The Game module (Cerys, November 7 and 9, reshaped November 21): a tabletop game's
+   * The RPG module (Cerys, November 7 and 9, reshaped November 21): a tabletop game's
    * rules, kept as separate elements and written as a book. The files are stored by
    * owner, the engine's and the world's, and the pages do not show that layout. In a
    * world, the book on screen is the world's. The sidebar shows it as a tree: its title
@@ -88,6 +93,10 @@
     gameDir,
     openEngine,
     engineChoices = async () => [],
+    module = 'rpg',
+    rpgEngineRel = '',
+    rpgDir = 'rpg',
+    onOpenWorld = null,
   }: {
     /** Narrator or Protagonist, which a wiki entry opened here follows. */
     view?: View;
@@ -104,7 +113,25 @@
     openEngine: (rel: string | null) => Promise<GameFs | null>;
     /** The engines the library's other worlds build on, each as its path from the library's top. */
     engineChoices?: () => Promise<string[]>;
+    /**
+     * Which module this is (Mike, December 13, 2026). An RPG is a tabletop game's book, and
+     * a CRPG is a computer RPG's design, whose divisions are its layers. Both are books of
+     * the same elements, and a CRPG adds appendices read from the RPG it plays by.
+     */
+    module?: 'rpg' | 'crpg';
+    /** For a world's CRPG: the base RPG the world's RPG is built on, which its appendices come from. */
+    rpgEngineRel?: string;
+    /** For a world's CRPG: the folder of the world's own RPG. */
+    rpgDir?: string;
+    /** Opens another world of the library at a page of one of its modules, such as a base RPG for an appendix. */
+    onOpenWorld?: ((rel: string, module: 'rpg', pane: string) => void) | null;
   } = $props();
+
+  const crpg = $derived(module === 'crpg');
+  /** What this module's book is called in its text: a world's game, or a world's CRPG. */
+  const gameWord = $derived(crpg ? 'CRPG' : 'game');
+  /** The line in `world.md` that names the base this world's book is built on. */
+  const engineLine = $derived(crpg ? 'crpg_engine' : 'engine');
 
   /**
    * A world with no game yet starts one here (Cerys, November 21). The engines on offer
@@ -130,7 +157,6 @@
           // An engine that cannot be opened is not offered.
         }
       }
-      await openEngine(null).catch(() => {});
       if (live) choices = found;
     })();
     return () => (live = false);
@@ -146,7 +172,7 @@
     starting = true;
     problem = '';
     try {
-      await fs.writeText('world.md', withHeader(await fs.readText('world.md'), { engine: rel }));
+      await fs.writeText('world.md', withHeader(await fs.readText('world.md'), { [engineLine]: rel }));
       await rebuild();
       await tick();
       await load();
@@ -188,35 +214,88 @@
       if (here) {
         engineName = here.engine.name;
         game = await loadGame(here.engine, here.world);
-        return;
-      }
-      if (engineRel) {
-        try {
-          const efs = await openEngine(engineRel);
-          if (efs) {
-            const md = (await efs.exists('engine.md')) ? await efs.readText('engine.md') : '';
-            const { header, body } = splitHeader(md);
-            engineName = (typeof header.name === 'string' && header.name.trim()) || /^#\s+(.+)$/m.exec(body)?.[1]?.trim() || 'Engine';
-            engine = { origin: 'engine', name: engineName, fs: efs, dir: '' };
-          }
-        } catch (e) {
-          problem = `This world's engine, ${engineRel}, could not be opened: ${errorText(e)}`;
-        }
       } else {
-        await openEngine(null).catch(() => {});
-      }
-      const world: Source = { origin: 'world', name: worldName, fs, dir: gameDir };
-      game = await loadGame(engine, world);
-      // The base game may have renamed a part's file while this world was closed, so the
-      // world's pointers to it are brought up to date before anything is shown.
-      const healed = await healRefs(game).catch(() => null);
-      if (healed) {
+        if (engineRel) {
+          try {
+            const efs = await openEngine(engineRel);
+            if (efs) {
+              const md = (await efs.exists('engine.md')) ? await efs.readText('engine.md') : '';
+              const { header, body } = splitHeader(md);
+              engineName = (typeof header.name === 'string' && header.name.trim()) || /^#\s+(.+)$/m.exec(body)?.[1]?.trim() || 'Engine';
+              engine = { origin: 'engine', name: engineName, fs: efs, dir: '' };
+            }
+          } catch (e) {
+            problem = `This world's engine, ${engineRel}, could not be opened: ${errorText(e)}`;
+          }
+        }
+        const world: Source = { origin: 'world', name: worldName, fs, dir: gameDir };
         game = await loadGame(engine, world);
-        for (const m of healed) followPanes(m);
+        // The base game may have renamed a part's file while this world was closed, so the
+        // world's pointers to it are brought up to date before anything is shown.
+        const healed = await healRefs(game).catch(() => null);
+        if (healed) {
+          game = await loadGame(engine, world);
+          for (const m of healed) followPanes(m);
+        }
       }
     } catch (e) {
       problem = errorText(e);
     }
+    if (crpg && game) appendices = await readAppendices(game).catch((e) => [{ ...NO_APPENDIX, problem: errorText(e) }]);
+  }
+
+  // A CRPG's appendices (Mike, December 13, 2026): The Protagonist and The Aspects, read
+  // from the RPG the CRPG plays by. A base CRPG's `engine.md` names its RPG as `rpg:`, and
+  // a world's CRPG plays by the world's own RPG.
+  const APP = '@app:';
+  const NO_APPENDIX: Appendix = { ref: '', name: 'Appendices', intro: '', from: 'the RPG', chapters: [], catalog: [], open: null, problem: '' };
+  let appendices = $state.raw<Appendix[]>([]);
+  async function readAppendices(g: Game): Promise<Appendix[]> {
+    const refs = g.books.world?.appendices.length ? g.books.world.appendices : (g.books.engine?.appendices ?? []);
+    if (!refs.length) return [];
+    // Which RPG: the world's own, or for a base CRPG opened alone, the base RPG its engine.md names.
+    let rel = rpgEngineRel;
+    let worldSide: Source = { origin: 'world', name: worldName, fs, dir: rpgDir };
+    let from = `${worldName}'s RPG`;
+    if (base && g.engine) {
+      const { header } = splitHeader((await g.engine.fs.exists('engine.md')) ? await g.engine.fs.readText('engine.md') : '');
+      rel = typeof header.rpg === 'string' ? header.rpg.trim() : '';
+      worldSide = { origin: 'world', name: '', fs: new MemoryFs({}), dir: 'rpg' };
+      from = '';
+    }
+    const efs = rel ? await openEngine(rel) : null;
+    let rpgName = rel.split('/').filter(Boolean).pop() ?? 'the RPG';
+    if (efs && (await efs.exists('engine.md'))) {
+      const { header, body } = splitHeader(await efs.readText('engine.md'));
+      rpgName = (typeof header.name === 'string' && header.name.trim()) || /^#\s+(.+)$/m.exec(body)?.[1]?.trim() || rpgName;
+    }
+    if (!from) from = rpgName;
+    const rpg = await loadGame(efs ? { origin: 'engine', name: rpgName, fs: efs, dir: '' } : null, worldSide);
+    const own = !base && !!rpg.books.world;
+    const book = own ? bookTree(rpg, 'world') : bookTree(rpg, 'engine');
+    const rpgOn = account.look.modules.includes('rpg');
+    return refs.map((ref): Appendix => {
+      const id = ref.slice(ref.lastIndexOf('/') + 1);
+      const d = book?.divisions.find((x) => x.placed.element.id === id);
+      if (!d) return { ...NO_APPENDIX, ref, name: id, from, problem: `${from} has no division called ${id}, so this appendix is empty.` };
+      const text = (p: Placed) => printedText(rpg, p, own).map((t) => t.text).filter((t) => t.trim()).join('\n\n');
+      const pane = `${DIV}${d.placed.key}`;
+      const open = base ? (rel && onOpenWorld ? () => onOpenWorld!(rel, 'rpg', pane) : null) : rpgOn ? () => nav.openIn('rpg', pane) : null;
+      return {
+        ref,
+        name: d.placed.element.name,
+        intro: d.placed.element.flavor,
+        from,
+        chapters: d.sections.map((x) => ({
+          name: x.placed.element.name,
+          intro: x.placed.element.flavor,
+          sections: x.items.flatMap((i) => (i.type === 'rule' ? [{ name: i.placed.element.name, text: text(i.placed) }] : [])),
+        })),
+        catalog: d.catalog.map((c) => ({ kind: c.kind.plural, aspects: c.elements.map((e) => ({ name: e.element.name, text: e.element.fields.flavor ? String(e.element.fields.flavor) : e.element.flavor.split('\n')[0] })) })),
+        open,
+        problem: !base && !rpgOn ? 'Turn on RPG in Settings, under Modules, to open it from here.' : '',
+      };
+    });
   }
 
   onMount(() => {
@@ -305,6 +384,7 @@
   function label(id: string): string {
     const entry = index?.get(id);
     if (entry) return entry.name;
+    if (id.startsWith(APP)) return appendices.find((a) => a.ref === keyIn(id))?.name ?? 'Appendix';
     if (id.startsWith(FRONT)) return tree?.book.name ?? 'Book';
     if (id.startsWith(CAT)) return [catalogOf(keyIn(id))?.kind.plural ?? 'Aspects', ...(familyOf(keyIn(id)) ?? []).map((f) => f.name)].join(' · ');
     if (id.startsWith(KIND)) {
@@ -321,7 +401,7 @@
   // November 10). A term opens its rule, section, or aspect here, and a name opens its
   // wiki entry in the World module.
   // A game's own names are never misspelled: its aspects, keywords, rules, and sections.
-  $effect(() => spell.allow('game', (game?.elements ?? []).map((p) => p.element.name)));
+  $effect(() => spell.allow(module, (game?.elements ?? []).map((p) => p.element.name)));
   const linkScanner = $derived(
     gameScanner(
       (game?.elements ?? []).map((p) => ({ key: p.key, name: p.element.name, kind: p.element.kind, origin: p.origin, tags: p.element.tags })),
@@ -928,7 +1008,7 @@
 
   async function setAside(p: Placed, on: boolean) {
     if (!game) return;
-    const file = `${gameDir}/game.md`;
+    const file = `${gameDir}/${CHOICES}`;
     const source = (await fs.exists(file)) ? await fs.readText(file) : null;
     const set = new Set(game.setAside);
     if (on) set.add(refOf(p.element));
@@ -953,9 +1033,27 @@
   const count = (origin: Origin) => (game?.elements ?? []).filter((p) => p.origin === origin).length;
 </script>
 
+{#snippet sectionPage(id: string, s: SectionNode, i: number, under: string)}
+  <SectionPage
+    titleId={id}
+    section={s}
+    {inWorld}
+    place={under === s.placed.element.name ? 'Chapter' : `${under} · Chapter`}
+    {engineName}
+    {worldName}
+    picture={shown(id, pictureFor(s.placed))}
+    choices={choicesFor(s.placed)}
+    onFrame={(frame) => saveFrame(s.placed, frame)}
+    onSave={(c) => saveTyped(s.placed, c)}
+    onSaveRule={(r, c) => saveTyped(r, c)}
+    onSaveWorld={(r, text) => saveWorldPiece(r, text)}
+    onAddRule={(name) => addRule(s.placed.key, name, true)}
+    onOpen={(key, type) => nav.open(`${type === 'rule' ? RULE : EL}${key}`, i)} />
+{/snippet}
+
 <div class="game">
   {#if !ui.full}
-    <nav class="sidebar" aria-label="Game">
+    <nav class="sidebar" aria-label={crpg ? 'CRPG' : 'RPG'}>
       <input class="find" type="search" placeholder="Find an element" bind:value={filter} aria-label="Find an element" />
       {#if notice}
         <p class="notice" role="status">{notice} <button type="button" onclick={() => (notice = '')}>OK</button></p>
@@ -997,8 +1095,18 @@
             onMenu={(e, id) => contextMenu.show(e, menuFor(id))}
             {iconOf} />
         {/if}
+        {#if appendices.length}
+          <!-- A CRPG's appendices follow its layers (Mike, December 13, 2026). They are
+               read from the RPG it plays by and written there. -->
+          <h2 class="label">Appendices</h2>
+          {#each appendices as a (a.ref)}
+            <button type="button" class="item" class:on={nav.panes.includes(`${APP}${a.ref}`)} title="From {a.from}" onclick={() => nav.open(`${APP}${a.ref}`)}>
+              <span>{a.name}</span><span class="n">{a.from}</span>
+            </button>
+          {/each}
+        {/if}
         {#if game?.books.world && game.books.engine && bookOrigin === 'world'}
-          <button type="button" class="base-book" title="The book every game built on {engineName} starts from: its title page, its divisions, and their order" onclick={() => (chosen = 'engine')}>The base game's book</button>
+          <button type="button" class="base-book" title="The book every {gameWord} built on {engineName} starts from: its title page, its divisions, and their order" onclick={() => (chosen = 'engine')}>{crpg ? "The base CRPG's book" : "The base game's book"}</button>
         {/if}
         {#if game && (game.expansions.length || bookOrigin === 'world')}
           <h2 class="label">Expansions</h2>
@@ -1068,7 +1176,7 @@
               }} />
           {:else if id.startsWith(FRONT) && tree}
             <GameTitlePage
-              place="{bookOrigin === 'engine' ? 'Base game' : `${worldName}'s game`} · Title page"
+              place="{bookOrigin === 'engine' ? (crpg ? 'Base CRPG' : 'Base game') : `${worldName}'s ${gameWord}`} · Title page"
               book={tree.book}
               builtOn={bookOrigin === 'world' && game?.engine ? engineName : null}
               picture={shown(id, bookPicture)}
@@ -1099,23 +1207,19 @@
                   ? d.catalog.map((c) => ({ label: c.kind.plural, note: `${c.elements.length}`, open: () => nav.open(`${CAT}${c.kind.id}`, i) }))
                   : d.sections.map((x) => ({ label: x.placed.element.name, note: `${x.items.filter((r) => r.type === 'rule').length} sections`, open: () => nav.open(`${SEC}${x.placed.key}`, i) }))
                 : []} />
+            {#if crpg && d && !d.catalog.length}
+              <!-- A CRPG's layer reads as one document (Mike, December 13, 2026): each
+                   chapter under it, with its sections, written in place in book order. -->
+              {#each d.sections as s (s.placed.key)}
+                {@render sectionPage(`${SEC}${s.placed.key}`, s, i, d.placed.element.name)}
+              {/each}
+            {/if}
+          {:else if id.startsWith(APP)}
+            {@const a = appendices.find((x) => x.ref === keyIn(id))}
+            {#if a}<AppendixPage appendix={a} />{/if}
           {:else if id.startsWith(SEC)}
             {@const s = places.sections.get(keyIn(id))!}
-            <SectionPage
-              titleId={id}
-              section={s}
-              {inWorld}
-              place={(places.sectionIn.get(s.placed.key)?.placed.element.name ?? tree?.book.name ?? '') === s.placed.element.name ? 'Chapter' : `${places.sectionIn.get(s.placed.key)?.placed.element.name ?? tree?.book.name ?? ''} · Chapter`}
-              {engineName}
-              {worldName}
-              picture={shown(id, pictureFor(s.placed))}
-              choices={choicesFor(s.placed)}
-              onFrame={(frame) => saveFrame(s.placed, frame)}
-              onSave={(c) => saveTyped(s.placed, c)}
-              onSaveRule={(r, c) => saveTyped(r, c)}
-              onSaveWorld={(r, text) => saveWorldPiece(r, text)}
-              onAddRule={(name) => addRule(s.placed.key, name, true)}
-              onOpen={(key, type) => nav.open(`${type === 'rule' ? RULE : EL}${key}`, i)} />
+            {@render sectionPage(id, s, i, places.sectionIn.get(s.placed.key)?.placed.element.name ?? tree?.book.name ?? '')}
           {:else if id.startsWith(RULE)}
             {@const r = byKey.get(keyIn(id))!}
             {@const sec = places.ruleIn.get(r.key)}
@@ -1203,12 +1307,18 @@
     </Panes>
   {:else}
     <main class="home sheet">
-      <h1>Game</h1>
+      <h1>{crpg ? 'CRPG' : 'RPG'}</h1>
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
       <p>
-        A game's rules, kept as separate elements: each aspect and each rule is one file with its own fields.
-        {#if base}This is the base game. What is written here appears in every game built on it.{:else}Core elements belong to
-        {game?.engine ? engineName : 'an engine'} and appear in every game built on it, and {worldName} adds its own.{/if}
+        {#if crpg}
+          A computer RPG's design, written as layers. Each layer is a division of the book, from the technology at the bottom to
+          what the player does at the top, and each chapter in a layer is one topic of it, with its sections as the topic's parts.
+          The Protagonist and The Aspects follow the layers as appendices, from the RPG this CRPG plays by.
+        {:else}
+          A tabletop RPG's rules, kept as separate elements: each aspect and each rule is one file with its own fields.
+        {/if}
+        {#if base}This is the base {gameWord}. What is written here appears in every {gameWord} built on it.{:else}Core elements belong to
+          {game?.engine ? engineName : 'a base'} and appear in every {gameWord} built on it, and {worldName} adds its own.{/if}
       </p>
       {#if game}
         <div class="cards">
@@ -1232,14 +1342,14 @@
           </button>
         {/if}
         {#if !game.engine && !problem && choices.length}
-          <p class="hint">{worldName} has no game yet. Building it on an engine gives it that game's core text, laid out as a book you add {worldName}'s own chapters, sections, and aspects to.</p>
+          <p class="hint">{worldName} has no {gameWord} yet. Building it on a base gives it that base's core text, laid out as a book you add {worldName}'s own chapters, sections, and aspects to.</p>
           {#each choices as c (c.rel)}
-            <button type="button" class="start" disabled={starting} onclick={() => startOn(c.rel)}>{starting ? 'Setting it up…' : `Build ${worldName}'s game on ${c.name}`}</button>
+            <button type="button" class="start" disabled={starting} onclick={() => startOn(c.rel)}>{starting ? 'Setting it up…' : `Build ${worldName}'s ${gameWord} on ${c.name}`}</button>
           {/each}
         {:else if !game.engine && !problem}
           <p class="hint">
-            This world names no engine. A world's game is built on an engine when its <code>world.md</code> says where the engine's folder is, as a path
-            from the top of the library, such as <code>engine: games/example-engine</code>. The engine folder holds an <code>engine.md</code>.
+            This world names no base {gameWord}. A world's {gameWord} is built on a base when its <code>world.md</code> says where the base's folder is, as a path
+            from the top of the library, such as <code>{engineLine}: games/example-engine</code>. The base's folder holds an <code>engine.md</code>.
           </p>
         {/if}
       {/if}

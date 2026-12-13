@@ -25,8 +25,8 @@ test('the layout is kept in immersion.md, beside the profiles', () => {
   assert.match(soft, /layout: soft/);
   assert.doesNotMatch(soft, /backdrop/);
   assert.equal(readYou(soft).profiles[0].author, 'Mara Vell');
-  const plain = withLook(soft, { layout: 'soft', backdrop: false, autoEnter: false, boardFont: 'cabin', modules: ['world', 'story', 'game'] });
-  assert.deepEqual(readYou(plain).look, { layout: 'soft', backdrop: false, autoEnter: false, boardFont: 'cabin', modules: ['world', 'story', 'game'] });
+  const plain = withLook(soft, { layout: 'soft', backdrop: false, autoEnter: false, boardFont: 'cabin', modules: ['world', 'story', 'rpg'] });
+  assert.deepEqual(readYou(plain).look, { layout: 'soft', backdrop: false, autoEnter: false, boardFont: 'cabin', modules: ['world', 'story', 'rpg'] });
   assert.match(plain, /modules:/);
   assert.match(plain, /board_font: cabin/);
   assert.match(plain, /enter: wait/);
@@ -35,8 +35,8 @@ test('the layout is kept in immersion.md, beside the profiles', () => {
 });
 
 test('modules keep header order, drop unknown names, and never leave the header empty', () => {
-  const text = withLook(null, { ...DEFAULT_LOOK, modules: ['story', 'game', 'world'] });
-  assert.deepEqual(readYou(text).look.modules, ['world', 'story', 'game']);
+  const text = withLook(null, { ...DEFAULT_LOOK, modules: ['story', 'rpg', 'world'] });
+  assert.deepEqual(readYou(text).look.modules, ['world', 'story', 'rpg']);
   assert.deepEqual(readYou(withProfiles(null, []).replace('# Immersion', '---\nmodules: [nonsense]\n---\n# Immersion')).look.modules, ['world', 'boards', 'story']);
 });
 
@@ -46,4 +46,9 @@ test("the writer's spelling dictionary is kept in immersion.md beside everything
   assert.deepEqual(readYou(text).words, ['harrowgate', 'saltwise']);
   assert.equal(readYou(text).profiles[0].id, 'mara-vell');
   assert.doesNotMatch(withWords(text, []), /dictionary:/);
+});
+
+test('the old Game and Table module names read as RPG and RPG campaign', () => {
+  const text = withProfiles(null, []).replace('# Immersion', '---\nmodules: [world, game, table]\n---\n# Immersion');
+  assert.deepEqual(readYou(text).look.modules, ['world', 'rpg', 'rpg-campaign']);
 });

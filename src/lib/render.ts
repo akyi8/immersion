@@ -35,6 +35,14 @@ export function renderLines(markdown: string): string {
     .join('<br>');
 }
 
+/**
+ * Renders a piece of markdown to read and not to edit, with no wiki links, such as a CRPG's
+ * appendix, whose text is written in the RPG it comes from.
+ */
+export function renderPlain(markdown: string): string {
+  return DOMPurify.sanitize(marked.parse(markdown, { async: false, gfm: true }) as string, SAFE);
+}
+
 export function renderBody(markdown: string, index: WikiIndex, selfId: string | null, view: View): string {
   const source = markdown
     .replace(/^[ \t]*\*\*\s*aliases\s*:?\s*\*\*.*(?:\r?\n)?/im, '')

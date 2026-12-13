@@ -4,8 +4,11 @@ import { splitHeader, withHeader } from '../world.ts';
 import { hasLabel, readLabels, type Labels } from './labels.ts';
 import { IMAGE_EXTENSIONS, type DirEntry, type ImageSource } from '../fs/types.ts';
 
+/** The file in a world's game folder that records its choices about the core, such as what it sets aside. */
+export const CHOICES = 'choices.md';
+
 /**
- * A game as the Game module shows it (Cerys, November 7): the engine's elements and the
+ * A game as the RPG module shows it (Cerys, November 7): the engine's elements and the
  * world's own, put together. Core elements appear in every game, except the ones a world
  * sets aside or reskins. A world records those choices in its own folder, never on the
  * core element, so the engine stays the same for every game built on it.
@@ -97,6 +100,11 @@ export interface Book {
   image: string | null;
   /** How the front page's picture is framed, as `banner_frame:` in `book.md` writes it. */
   frame: string;
+  /**
+   * A CRPG's appendices (Mike, December 13, 2026): divisions of the RPG it plays by, such
+   * as `division/the-protagonist`, shown after its layers and written in the RPG alone.
+   */
+  appendices: string[];
 }
 
 export interface Game {
@@ -167,6 +175,7 @@ export function readBook(source: string | null): Book | null {
     year: Number.isFinite(Number(header.year)) && header.year !== null && header.year !== '' && header.year !== undefined ? Number(header.year) : null,
     image: null,
     frame: typeof header.banner_frame === 'string' || typeof header.banner_frame === 'number' ? String(header.banner_frame) : '',
+    appendices: list(header.appendices),
   };
 }
 
@@ -177,7 +186,7 @@ export function withBody(source: string, body: string): string {
   return `${head.replace(/\n?$/, '\n')}${body.trim() ? `\n${body.replace(/\n+$/, '')}\n` : ''}`;
 }
 
-/** An element's reference within its folder, as `game.md` and `reskins:` write it: `kind/id`. */
+/** An element's reference within its folder, as `choices.md` and `reskins:` write it: `kind/id`. */
 export const refOf = (e: Element) => `${e.kind}/${e.id}`;
 
 const join = (dir: string, path: string) => (dir ? `${dir}/${path}` : path);
@@ -236,7 +245,9 @@ export async function loadGame(engine: Source | null, world: Source): Promise<Ga
   }
   expansions.sort((a, b) => a.name.localeCompare(b.name));
   const x = await Promise.all(expansions.map((src) => readSource(src)));
-  const gameFile = (await world.fs.exists(join(world.dir, 'game.md'))) ? await world.fs.readText(join(world.dir, 'game.md')) : null;
+  // A world's choices about the core are in `choices.md`, which was `game.md` before December 13, 2026.
+  const choicesAt = (await world.fs.exists(join(world.dir, CHOICES))) ? join(world.dir, CHOICES) : (await world.fs.exists(join(world.dir, 'game.md'))) ? join(world.dir, 'game.md') : null;
+  const gameFile = choicesAt ? await world.fs.readText(choicesAt) : null;
   const setAside = new Set(readGameFile(gameFile).setAside);
 
   // The engine's kinds come first. A world adds kinds of its own but never redefines one.
@@ -321,7 +332,7 @@ export function pathIn(src: Source, path: string): string {
   return join(src.dir, path);
 }
 
-/** The new text of `game.md` with this set-aside list, keeping anything else in it. */
+/** The new text of `choices.md` with this set-aside list, keeping anything else in it. */
 export function gameFileWith(source: string | null, setAside: string[]): string {
   const base = source ?? "# Game\n\nThis world's choices about its engine's core elements. Immersion keeps this file.\n";
   return withHeader(base, { set_aside: setAside.length ? setAside : undefined });

@@ -8,7 +8,7 @@ export const SAMPLE_ENGINE = 'games/example-engine';
 
 export function sampleEngine(): MemoryFs {
   return new MemoryFs({
-    'engine.md': '---\nname: Example Engine\n---\n\n# Example Engine\n\nA small invented engine for trying the Game module.\n',
+    'engine.md': '---\nname: Example Engine\n---\n\n# Example Engine\n\nA small invented engine for trying the RPG module.\n',
     'kinds/gear.md': `---
 name: Gear
 families: [ tool, weapon ]
@@ -83,27 +83,27 @@ A kind of place that sells, and the kind of person who runs it. Each world write
   });
 }
 
-/** Harrowgate's own game files, which the sample world carries in `game/`. */
+/** Harrowgate's own game files, which the sample world carries in `rpg/`. */
 export const SAMPLE_GAME: Record<string, string> = {
-  'game/elements/chapter/front-matter.md': '---\nname: Front Matter\nkind: chapter\ntags: [ harbor, chapter ]\nitems:\n  - engine:module/safety\n---\n',
-  'game/elements/chapter/back-matter.md': '---\nname: Back Matter\nkind: chapter\ntags: [ harbor, chapter ]\n---\n',
-  'game/elements/add-on/safety.md': '---\nname: Safety\nkind: add-on\ntags: [ add-on ]\nextends: module/safety\n---\n\nHarrowgate plays with drowning and debt. Name them before the first session.\n',
-  'game/book.md': '---\nname: Harrowgate\nfront_matter: [ chapter/front-matter ]\nback_matter: [ chapter/back-matter ]\ndivisions:\n  - division/the-protagonist\n  - division/the-harbor\n  - division/the-aspects\n---\n\nA game of salt, debt, and fog on the Harrowgate docks.\n',
-  'game/elements/division/the-protagonist.md': '---\nname: The Protagonist\nkind: division\ntags: [ harbor, division ]\nsections:\n  - engine:chapter/taking-risks\n---\n\nWho you play on the docks.\n',
-  'game/elements/division/the-harbor.md': '---\nname: The Harbor\nkind: division\ntags: [ harbor, division ]\nsections:\n  - chapter/the-tides\n---\n\nThe city, its water, and its weather.\n',
-  'game/elements/division/the-aspects.md': '---\nname: The Aspects\nkind: division\ntags: [ harbor, division ]\ncatalog: [ need, gear, vendor, tool ]\n---\n',
+  'rpg/elements/chapter/front-matter.md': '---\nname: Front Matter\nkind: chapter\ntags: [ harbor, chapter ]\nitems:\n  - engine:module/safety\n---\n',
+  'rpg/elements/chapter/back-matter.md': '---\nname: Back Matter\nkind: chapter\ntags: [ harbor, chapter ]\n---\n',
+  'rpg/elements/add-on/safety.md': '---\nname: Safety\nkind: add-on\ntags: [ add-on ]\nextends: module/safety\n---\n\nHarrowgate plays with drowning and debt. Name them before the first session.\n',
+  'rpg/book.md': '---\nname: Harrowgate\nfront_matter: [ chapter/front-matter ]\nback_matter: [ chapter/back-matter ]\ndivisions:\n  - division/the-protagonist\n  - division/the-harbor\n  - division/the-aspects\n---\n\nA game of salt, debt, and fog on the Harrowgate docks.\n',
+  'rpg/elements/division/the-protagonist.md': '---\nname: The Protagonist\nkind: division\ntags: [ harbor, division ]\nsections:\n  - engine:chapter/taking-risks\n---\n\nWho you play on the docks.\n',
+  'rpg/elements/division/the-harbor.md': '---\nname: The Harbor\nkind: division\ntags: [ harbor, division ]\nsections:\n  - chapter/the-tides\n---\n\nThe city, its water, and its weather.\n',
+  'rpg/elements/division/the-aspects.md': '---\nname: The Aspects\nkind: division\ntags: [ harbor, division ]\ncatalog: [ need, gear, vendor, tool ]\n---\n',
   // A list by a tag: every element tagged `tool`, whatever its kind.
-  'game/labels.md': '---\ntool:\n  plural: Tools\n---\n\nWhat Harrowgate\'s labels mean.\n',
-  'game/elements/chapter/the-tides.md': '---\nname: The Tides\nkind: chapter\ntags: [ harbor, chapter ]\nitems:\n  - module/low-water\n---\n\nThe harbor empties twice a day.\n',
-  'game/elements/module/low-water.md': '---\nname: Low Water\nkind: module\ntags: [ harbor, module ]\n---\n\nAt low water the mudflats open, and anything dropped in the harbor can be found.\n',
-  'game/elements/add-on/when-to-roll.md': '---\nname: When to Roll\nkind: add-on\ntags: [ add-on ]\nextends: module/when-to-roll\n---\n\n*Wren wants to cross the pier in the fog. The narrator calls for a roll, because the guard is listening.*\n',
-  'game/expansions/fogbound/expansion.md': '---\nname: Fogbound\n---\n\nAn expansion for the smugglers of the outer banks: their boats, their lamps, and their fence.\n',
-  'game/expansions/fogbound/elements/gear/dark-lantern.md': '---\nname: Dark Lantern\nkind: gear\ntags: [ fogbound, gear, tool ]\nflavor: A lantern with a shutter that shows light to one boat and no one else.\nrules:\n  - "**Applies when** *(signaling a boat without being seen from shore)*."\n---\n',
-  'game/expansions/fogbound/elements/add-on/when-to-roll.md': '---\nname: When to Roll\nkind: add-on\ntags: [ add-on ]\nextends: module/when-to-roll\n---\n\nIn fog, the narrator calls for a roll before anyone sees anything farther than an oar\'s length.\n',
-  'game/game.md': '# Game\n\nHarrowgate\'s choices about its engine\'s core elements.\n',
-  'game/elements/vendor/the-chandler.md': '---\nname: The Chandler\nkind: vendor\ntags: [ harbor, vendor ]\ncarries: Rope, lamps, oilskins, and anything a boat needs.\ncompetition: The Salt Market, where it is cheaper and nobody asks.\n---\n\nA counter on the east piers that smells of tar.\n',
-  'game/elements/gear/salt-knife.md': '---\nname: Salt Knife\nkind: gear\ntags: [ harbor, gear, weapon ]\nprerequisite: A berth on the docks\nflavor: A dock knife with a cork grip, so it floats.\nrules:\n  - "**Weapon** *(clears no trouble)*."\ndarkened_flavor: Rusted to the handle.\nrecovery: The Chandler sells another.\n---\n',
-  'game/elements/gear/storm-lamp.md': '---\nname: Storm Lamp\nkind: gear\ntags: [ harbor, gear, tool ]\nreskins: gear/lantern\nflavor: A brass lamp that stays lit in the narrows\' wind.\n---\n',
+  'rpg/labels.md': '---\ntool:\n  plural: Tools\n---\n\nWhat Harrowgate\'s labels mean.\n',
+  'rpg/elements/chapter/the-tides.md': '---\nname: The Tides\nkind: chapter\ntags: [ harbor, chapter ]\nitems:\n  - module/low-water\n---\n\nThe harbor empties twice a day.\n',
+  'rpg/elements/module/low-water.md': '---\nname: Low Water\nkind: module\ntags: [ harbor, module ]\n---\n\nAt low water the mudflats open, and anything dropped in the harbor can be found.\n',
+  'rpg/elements/add-on/when-to-roll.md': '---\nname: When to Roll\nkind: add-on\ntags: [ add-on ]\nextends: module/when-to-roll\n---\n\n*Wren wants to cross the pier in the fog. The narrator calls for a roll, because the guard is listening.*\n',
+  'rpg/expansions/fogbound/expansion.md': '---\nname: Fogbound\n---\n\nAn expansion for the smugglers of the outer banks: their boats, their lamps, and their fence.\n',
+  'rpg/expansions/fogbound/elements/gear/dark-lantern.md': '---\nname: Dark Lantern\nkind: gear\ntags: [ fogbound, gear, tool ]\nflavor: A lantern with a shutter that shows light to one boat and no one else.\nrules:\n  - "**Applies when** *(signaling a boat without being seen from shore)*."\n---\n',
+  'rpg/expansions/fogbound/elements/add-on/when-to-roll.md': '---\nname: When to Roll\nkind: add-on\ntags: [ add-on ]\nextends: module/when-to-roll\n---\n\nIn fog, the narrator calls for a roll before anyone sees anything farther than an oar\'s length.\n',
+  'rpg/game.md': '# Game\n\nHarrowgate\'s choices about its engine\'s core elements.\n',
+  'rpg/elements/vendor/the-chandler.md': '---\nname: The Chandler\nkind: vendor\ntags: [ harbor, vendor ]\ncarries: Rope, lamps, oilskins, and anything a boat needs.\ncompetition: The Salt Market, where it is cheaper and nobody asks.\n---\n\nA counter on the east piers that smells of tar.\n',
+  'rpg/elements/gear/salt-knife.md': '---\nname: Salt Knife\nkind: gear\ntags: [ harbor, gear, weapon ]\nprerequisite: A berth on the docks\nflavor: A dock knife with a cork grip, so it floats.\nrules:\n  - "**Weapon** *(clears no trouble)*."\ndarkened_flavor: Rusted to the handle.\nrecovery: The Chandler sells another.\n---\n',
+  'rpg/elements/gear/storm-lamp.md': '---\nname: Storm Lamp\nkind: gear\ntags: [ harbor, gear, tool ]\nreskins: gear/lantern\nflavor: A brass lamp that stays lit in the narrows\' wind.\n---\n',
 };
 
 /** A real game trial, generated locally from a private rulebook and never committed. */

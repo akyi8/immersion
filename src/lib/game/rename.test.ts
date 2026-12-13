@@ -27,7 +27,7 @@ function files() {
   });
   const world = new MemoryFs({
     'world.md': '---\nname: Harrowgate\n---\n',
-    'game/game.md': '---\nset_aside: [ module/carrying ]\n---\n',
+    'game/choices.md': '---\nset_aside: [ module/carrying ]\n---\n',
     'game/book.md': '---\nname: Harrowgate\ndivisions: [ division/the-protagonist ]\n---\n',
     'game/elements/division/the-protagonist.md': el('division', 'The Protagonist', 'sections: [ "engine:chapter/2-risks", "world:chapter/tides", "engine:chapter/gear" ]\n'),
     'game/elements/chapter/2-risks.md': el('chapter', 'Taking Risks', 'items: [ "engine:module/when-to-roll", module/low-water ]\n'),
@@ -94,7 +94,7 @@ test("a core rule's rename moves its add-on and the world's set-aside list follo
   assert.match(await f.engine.readText('elements/module/when-you-roll.md'), /house_note: keep me/);
   game = await open(f);
   await followName(game, at(game, 'engine:module/carrying'));
-  assert.deepEqual(await field(f.world, 'game/game.md', 'set_aside'), ['module/carrying-things']);
+  assert.deepEqual(await field(f.world, 'game/choices.md', 'set_aside'), ['module/carrying-things']);
   assert.ok((await open(f)).setAside.has('module/carrying-things'));
 });
 
