@@ -4,7 +4,7 @@
   import { getContext } from 'svelte';
   import { createEditor, refreshMentions, replaceDoc, type ScannerRef } from '../../lib/editor/editor';
   import type { MentionScanner } from '../../lib/index/scanner';
-  import { reconcile } from '../../lib/editor/reconcile';
+  import { Handed, reconcile } from '../../lib/editor/reconcile';
   import { quiet } from '../../lib/view.svelte';
   import { GAME_LINKS, type GameLinks } from './links';
   import { PANE } from '../../lib/pane.svelte';
@@ -49,7 +49,8 @@
   // What the editor last took from the file, and what it recently handed over to be saved.
   // svelte-ignore state_referenced_locally
   let seed = text;
-  const sent: string[] = [];
+  let seedAt = 0;
+  const sent = new Handed();
   let clash = $state(false);
 
   onMount(() => {
@@ -60,8 +61,7 @@
       scanner,
       onChange: (doc) => {
         empty = doc.trim() === '';
-        sent.push(doc);
-        if (sent.length > 40) sent.shift();
+        sent.add(doc);
         if (view?.hasFocus) quiet.typed();
         onChange(doc);
       },
@@ -82,8 +82,9 @@
   $effect(() => {
     const theirs = text;
     if (!view) return;
-    const r = reconcile(seed, view.state.doc.toString(), theirs, sent);
+    const r = reconcile(seed, view.state.doc.toString(), theirs, sent, seedAt);
     seed = r.seed;
+    seedAt = r.seedAt;
     if (r.clash) clash = true;
     if (r.show !== null) replaceDoc(view, r.show);
   });
