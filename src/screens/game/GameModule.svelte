@@ -7,6 +7,7 @@
   import { labelIcon } from '../../lib/icons.svelte';
   import { hasLabel } from '../../lib/game/labels';
   import { baseGameHere } from '../../lib/game/base';
+  import { fileIdFor, followName, healRefs, type Moved } from '../../lib/game/rename';
   import { familiesOf, familyAt, membersOf } from '../../lib/game/families';
   import { freePath } from '../../lib/archive';
   import { errorText } from '../../lib/errors';
@@ -204,7 +205,15 @@
       } else {
         await openEngine(null).catch(() => {});
       }
-      game = await loadGame(engine, { origin: 'world', name: worldName, fs, dir: gameDir });
+      const world: Source = { origin: 'world', name: worldName, fs, dir: gameDir };
+      game = await loadGame(engine, world);
+      // The base game may have renamed a part's file while this world was closed, so the
+      // world's pointers to it are brought up to date before anything is shown.
+      const healed = await healRefs(game).catch(() => null);
+      if (healed) {
+        game = await loadGame(engine, world);
+        for (const m of healed) followPanes(m);
+      }
     } catch (e) {
       problem = errorText(e);
     }
@@ -418,6 +427,14 @@
    */
   async function save(p: Placed, next: Element, base: Element = p.element) {
     if (!game) return;
+    // A page that read the element before its file was renamed saves to where it is now.
+    const now = current(p.key);
+    if (now && now !== p && now.element.path !== p.element.path) {
+      const at = { path: now.element.path, id: now.element.id };
+      next = { ...next, ...at };
+      base = { ...base, ...at };
+      p = now;
+    }
     // A core rule or section under the world's own title: the title is the world's, kept
     // as the name of the world's add-on, and the base game's name is never written over.
     // The first time a world renames one, it has no title yet, and gains one here.
@@ -434,6 +451,52 @@
     }
     // The page is shown what the file now holds, which may be more than it wrote.
     swap(p, await edit.saveElement(game, p, next, base, merge3));
+    if (next.name !== base.name) followSoon(p.key);
+  }
+
+  // A renamed element's file follows its new name (Mike, December 13, 2026), once the
+  // writer has stopped typing it, so a name typed letter by letter moves the file once.
+  const FOLLOW_AFTER = 1500;
+  const following = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Where an element went, by its key before a rename, so a page's late save finds the file. */
+  const movedTo = new Map<string, string>();
+  function followSoon(key: string) {
+    clearTimeout(following.get(key));
+    following.set(
+      key,
+      setTimeout(() => {
+        following.delete(key);
+        void follow(key);
+      }, FOLLOW_AFTER),
+    );
+  }
+  async function follow(key: string) {
+    if (!game) return;
+    await saveAll();
+    const p = current(key);
+    if (!p || !fileIdFor(game, p)) return;
+    try {
+      const moved = await followName(game, p);
+      if (!moved.length) return;
+      for (const m of moved) movedTo.set(m.from, m.to);
+      await load();
+      for (const m of moved) followPanes(m);
+    } catch (e) {
+      notice = `${p.element.name} kept its old file name, because the file could not be renamed: ${errorText(e)}`;
+    }
+  }
+  /** The element now standing for a key, following any renames since a page read it. */
+  function current(key: string): Placed | null {
+    const seen = new Set<string>();
+    while (movedTo.has(key) && !seen.has(key)) {
+      seen.add(key);
+      key = movedTo.get(key)!;
+    }
+    return game?.elements.find((x) => x.key === key) ?? null;
+  }
+  /** Every open page on an element that moved, pointed at where it went. */
+  function followPanes(m: Moved) {
+    for (const prefix of [EL, SEC, RULE, DIV]) nav.replace(`${prefix}${m.from}`, `${prefix}${m.to}`);
   }
   /** A page's title and text, with what each was when the page last read or saved them. */
   type Typed = { name: string; text: string; was: { name: string; text: string } };

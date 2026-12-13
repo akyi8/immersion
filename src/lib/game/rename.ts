@@ -242,12 +242,13 @@ export function staleNames(game: Game): Map<string, string> {
 /**
  * Brings a world's pointers up to date with core elements renamed while it was closed:
  * its references, its twins of renamed core parts, and its add-ons for them. Only the
- * world's own files and its expansions' change. Returns what moved in the world.
+ * world's own files and its expansions' change. Returns what moved in the world, or null
+ * when nothing needed to change, so the caller knows whether to read the game again.
  */
-export async function healRefs(game: Game): Promise<Moved[]> {
-  if (!game.engine) return [];
+export async function healRefs(game: Game): Promise<Moved[] | null> {
+  if (!game.engine) return null;
   const stale = staleNames(game);
-  if (!stale.size) return [];
+  if (!stale.size) return null;
   const sources = [game.world, ...game.expansions];
   const twins = game.elements.filter((p) => p.origin === 'world' && stale.has(`engine:${refOf(p.element)}`));
   const plan = emptyPlan();
@@ -262,7 +263,7 @@ export async function healRefs(game: Game): Promise<Moved[]> {
   }
   await pointers(game, map, sources, plan);
   followers(game, map, sources, plan);
-  if (!plan.edits.size && !plan.moves.length) return [];
+  if (!plan.edits.size && !plan.moves.length) return null;
   await apply(plan);
   return moved;
 }

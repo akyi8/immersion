@@ -110,7 +110,7 @@ test('a world opened after its base game renamed a part catches up by itself', a
   assert.deepEqual(await field(f.world, 'game/elements/division/the-protagonist.md', 'sections'), ['engine:chapter/taking-risks', 'world:chapter/tides', 'engine:chapter/gear']);
   assert.equal(await f.world.exists('game/elements/add-on/chapter-taking-risks.md'), true);
   // Once caught up, opening it again changes nothing.
-  assert.deepEqual(await healRefs(await open(f)), []);
+  assert.equal(await healRefs(await open(f)), null);
 });
 
 test('a world element renames within the world and leaves the base game alone', async () => {
