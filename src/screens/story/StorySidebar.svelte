@@ -255,7 +255,7 @@
   {#if unfold}
     <div class="sections">
       {#each m.front as s}
-        <button type="button" class="section matter" class:here={at === s.path} onclick={() => onOpen(s.path, null, s.title)}>
+        <button type="button" class="section matter" class:here={at === s.path} onclick={() => onOpen(s.path, null, s.title)} oncontextmenu={(e) => sectionMenu(e, m, s)}>
           <span>{s.title}</span>
         </button>
       {/each}
@@ -276,7 +276,7 @@
         </div>
       {/each}
       {#each m.back as s}
-        <button type="button" class="section matter" class:here={at === s.path} onclick={() => onOpen(s.path, null, s.title)}>
+        <button type="button" class="section matter" class:here={at === s.path} onclick={() => onOpen(s.path, null, s.title)} oncontextmenu={(e) => sectionMenu(e, m, s)}>
           <span>{s.title}</span>
         </button>
       {/each}

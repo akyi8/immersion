@@ -25,6 +25,8 @@
     onAddRule,
     onAddSection,
     onAddTop,
+    onAddDivision,
+    divisionWord = 'division',
     onMenu,
     iconOf = () => null,
   }: {
@@ -45,9 +47,14 @@
     onAddSection: (division: string, name: string) => Promise<void>;
     /** Adds a section at the book's top level, after its front matter, such as an introduction. */
     onAddTop?: (name: string) => Promise<void>;
+    /** Adds a division after the last one (Mike, December 13, 2026). A CRPG calls its divisions layers. */
+    onAddDivision?: (name: string) => Promise<void>;
+    /** What this book calls a division, from its division kind, such as Layer in a CRPG. */
+    divisionWord?: string;
   } = $props();
 
   const TOP = '@top';
+  const DIVS = '@divisions';
 
   const STORE = 'immersion.game.tree';
   const remembered = (): string[] => {
@@ -91,7 +98,7 @@
   }
   const mark = (key: string) => (over?.key === key ? `drop-${over.mode}` : '');
 
-  let adding = $state<{ type: 'rule' | 'section'; parent: string } | null>(null);
+  let adding = $state<{ type: 'rule' | 'section' | 'division'; parent: string } | null>(null);
   let name = $state('');
   let busy = $state(false);
   async function add(e: SubmitEvent) {
@@ -100,7 +107,8 @@
     if (!n || !adding || busy) return;
     busy = true;
     try {
-      if (adding.parent === TOP) await onAddTop?.(n);
+      if (adding.type === 'division') await onAddDivision?.(n);
+      else if (adding.parent === TOP) await onAddTop?.(n);
       else if (adding.type === 'rule') await onAddRule(adding.parent, n);
       else await onAddSection(adding.parent, n);
       adding = null;
@@ -109,8 +117,9 @@
       busy = false;
     }
   }
-  function startAdding(type: 'rule' | 'section', parent: string) {
-    if (parent !== TOP) toggle(parent, true);
+  /** Opens the small naming field, from a + or from a right-click menu. */
+  export function startAdding(type: 'rule' | 'section' | 'division', parent: string = type === 'division' ? DIVS : TOP) {
+    if (parent !== TOP && parent !== DIVS) toggle(parent, true);
     adding = { type, parent };
     name = '';
   }
@@ -119,14 +128,14 @@
   const isOpen = (id: string) => open.includes(id);
 </script>
 
-{#snippet adder(type: 'rule' | 'section', parent: string, depth: number)}
+{#snippet adder(type: 'rule' | 'section' | 'division', parent: string, depth: number)}
   {#if adding?.type === type && adding.parent === parent}
     <form class="adder" style="--depth: {depth}" onsubmit={add}>
       <input
         use:autofocus
         bind:value={name}
-        placeholder={type === 'rule' ? 'Name the section' : 'Name the chapter'}
-        aria-label={type === 'rule' ? 'New section name' : 'New chapter name'}
+        placeholder={type === 'rule' ? 'Name the section' : type === 'division' ? `Name the ${divisionWord}` : 'Name the chapter'}
+        aria-label={type === 'rule' ? 'New section name' : type === 'division' ? `New ${divisionWord} name` : 'New chapter name'}
         onkeydown={(e) => e.key === 'Escape' && (adding = null)} />
     </form>
   {/if}
@@ -200,6 +209,7 @@
 {#snippet division(d: DivisionNode)}
   {@const key = d.placed.key}
   <div
+    oncontextmenu={(e) => onMenu?.(e, `@div:${key}`)}
     class="row folder top {mark(key)}"
     class:on={isOpen(`@div:${key}`)}
     role="treeitem"
@@ -267,7 +277,7 @@
 {/snippet}
 
 <div class="tree" role="tree" aria-label="{tree.book.name}'s book">
-  <div class="row top front" class:on={isOpen(`@front:${tree.origin}`)} style="--depth: 0" role="treeitem" aria-selected={isOpen(`@front:${tree.origin}`)} tabindex="-1">
+  <div class="row top front" class:on={isOpen(`@front:${tree.origin}`)} style="--depth: 0" role="treeitem" aria-selected={isOpen(`@front:${tree.origin}`)} tabindex="-1" oncontextmenu={(e) => onMenu?.(e, `@front:${tree.origin}`)}>
     <button type="button" class="name" onclick={() => onOpen(`@front:${tree.origin}`)}>{tree.book.name}</button>
     <span class="n">title page</span>
     {#if onAddTop}<button type="button" class="plus" title="Add a chapter at the top of the book, such as an introduction" aria-label="Add a chapter at the top of the book" onclick={() => startAdding('section', TOP)}>+</button>{/if}
@@ -276,6 +286,14 @@
   {#each tree.front as s (s.placed.key)}{@render section(s, null, 0, false)}{/each}
   {@render adder('section', TOP, 0)}
   {#each tree.divisions as d (d.placed.key)}{@render division(d)}{/each}
+  <!-- A new division goes after the last one, before the back matter and a CRPG's appendices (Mike, December 13, 2026). -->
+  {#if onAddDivision}
+    {#if adding?.type === 'division'}
+      {@render adder('division', DIVS, 0)}
+    {:else}
+      <button type="button" class="new-division" onclick={() => startAdding('division')}>+ New {divisionWord}</button>
+    {/if}
+  {/if}
   {#each tree.back as s (s.placed.key)}{@render section(s, null, 0, false)}{/each}
   {#if tree.loose.length}
     <div class="heading" style="--depth: 0">Not in a division</div>
@@ -393,6 +411,20 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--muted);
+  }
+  .new-division {
+    display: block;
+    width: 100%;
+    text-align: left;
+    font-size: calc(13px * var(--type));
+    color: var(--muted);
+    background: none;
+    border: 0;
+    padding: 6px 10px 6px 26px;
+  }
+  .new-division:hover {
+    color: var(--text);
+    background: var(--surface);
   }
   .adder {
     padding: 2px 10px 4px calc(26px + var(--depth) * 16px);

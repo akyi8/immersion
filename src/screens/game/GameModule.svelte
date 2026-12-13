@@ -752,6 +752,8 @@
   // A rule, a section, or an element offers its menu from the corner of its page and from a
   // right click on its row: Rename, which puts the cursor in its title, and Archive.
   function menuFor(id: string): MenuEntry[] {
+    if (id.startsWith(FRONT)) return frontMenu();
+    if (id.startsWith(DIV)) return divisionMenu(id);
     const p = byKey.get(keyIn(id));
     if (!p) return [];
     const titled = id.startsWith(RULE) || id.startsWith(SEC) || id.startsWith(EL);
@@ -779,6 +781,39 @@
               archiving = p;
             },
           },
+    ];
+  }
+  /** The book's title row: a chapter at the top, or a new division at the end. */
+  function frontMenu(): MenuEntry[] {
+    return [
+      { label: 'Open the title page', run: () => nav.open(`${FRONT}${bookOrigin}`) },
+      'separator',
+      { label: 'New chapter at the top…', run: () => bookTreeView?.startAdding('section') },
+      { label: `New ${divisionWord}…`, run: () => bookTreeView?.startAdding('division') },
+    ];
+  }
+
+  /**
+   * A division's row (Mike, December 13, 2026): Rename, a new chapter in it, a new division
+   * after the last, and Archive. A division of the base game is renamed and archived in
+   * the base game's book. Archive waits until the division is empty, so its chapters are
+   * never hidden with it.
+   */
+  function divisionMenu(id: string): MenuEntry[] {
+    const p = byKey.get(keyIn(id));
+    const d = tree?.divisions.find((x) => x.placed.key === keyIn(id));
+    if (!p || !d) return [];
+    const mine = canArchive(p);
+    const empty = !d.sections.length && !d.catalog.length;
+    return [
+      { label: 'Open', run: () => nav.open(id) },
+      ...(mine ? [{ label: 'Rename', run: () => (nav.open(id), titleFocus.request(id)) }] : []),
+      'separator',
+      ...(!d.catalog.length ? [{ label: 'New chapter…', run: () => bookTreeView?.startAdding('section', d.placed.key) }] : []),
+      { label: `New ${divisionWord}…`, run: () => bookTreeView?.startAdding('division') },
+      ...(mine
+        ? ['separator' as const, { label: empty ? 'Archive' : `Archive (move its ${d.catalog.length ? 'kinds' : 'chapters'} out first)`, run: () => ((archiveProblem = ''), (archiving = p)), disabled: !empty }]
+        : []),
     ];
   }
   $effect(() => {
@@ -1036,6 +1071,23 @@
     nav.open(`${SEC}${key}`);
   }
 
+  /** What the book calls a division, from its division kind: Layer in a CRPG, Division in an RPG. */
+  const divisionWord = $derived((game?.kinds.get('division')?.name ?? (crpg ? 'Layer' : 'Division')).toLowerCase());
+  let bookTreeView = $state<ReturnType<typeof BookTree> | null>(null);
+
+  /**
+   * Adds a division at the end of the book's divisions (Mike, December 13, 2026), which is
+   * after the last layer and before the back matter and a CRPG's appendices. In a world's
+   * book it is the world's own division.
+   */
+  async function addDivision(name: string) {
+    if (!game || !bookOrigin) return;
+    if (!game.kinds.get('division')) throw new Error(`This ${gameWord} has no division kind, so a ${divisionWord} cannot be made here.`);
+    const key = await edit.addDivision(game, bookOrigin, name);
+    await load();
+    nav.open(`${DIV}${key}`);
+  }
+
   async function add(origin: Origin, kindId: string, name: string, from: number, stay = false, tags: string[] = []) {
     const key = await addElement(origin, kindId, name, tags);
     await load();
@@ -1119,6 +1171,7 @@
         {/if}
         {#if tree}
           <BookTree
+            bind:this={bookTreeView}
             {tree}
             {worldName}
             open={nav.panes}
@@ -1129,6 +1182,8 @@
             onAddRule={addRule}
             onAddSection={addSection}
             onAddTop={addTopSection}
+            onAddDivision={(n) => addDivision(n).catch((e) => void (notice = errorText(e)))}
+            {divisionWord}
             onMenu={(e, id) => contextMenu.show(e, menuFor(id))}
             {iconOf} />
         {/if}
@@ -1137,7 +1192,17 @@
                read from the RPG it plays by and written there. -->
           <h2 class="label">Appendices</h2>
           {#each appendices as a (a.ref)}
-            <button type="button" class="item" class:on={nav.panes.includes(`${APP}${a.ref}`)} title="From {a.from}" onclick={() => nav.open(`${APP}${a.ref}`)}>
+            <button
+              type="button"
+              class="item"
+              class:on={nav.panes.includes(`${APP}${a.ref}`)}
+              title="From {a.from}"
+              onclick={() => nav.open(`${APP}${a.ref}`)}
+              oncontextmenu={(e) =>
+                contextMenu.show(e, [
+                  { label: 'Open', run: () => nav.open(`${APP}${a.ref}`) },
+                  { label: `Open in ${a.from}`, run: () => a.open?.(), disabled: !a.open },
+                ])}>
               <span>{a.name}</span><span class="n">{a.from}</span>
             </button>
           {/each}
@@ -1233,7 +1298,8 @@
             {@const p = byKey.get(keyIn(id))!}
             {@const d = tree?.divisions.find((x) => x.placed.key === p.key)}
             <FrontPage
-              place="{tree?.book.name ?? ''} · Division"
+              titleId={id}
+              place="{tree?.book.name ?? ''} · {crpg ? 'Layer' : 'Division'}"
               noText
               owner={game?.engine ? (p.origin === 'engine' ? { engineName } : { engineName, worldName: originName(p.origin) }) : null}
               name={d?.placed.element.name ?? p.element.name}
@@ -1425,7 +1491,7 @@
 {/if}
 
 {#if archiving}
-  <Dialog title="Archive this {archiving.element.kind === 'chapter' ? 'section' : archiving.element.kind === 'module' ? 'rule' : archiving.element.kind}" action="Archive" ready busy={archiveBusy} problem={archiveProblem} onSubmit={() => archiving && archiveElement(archiving)} onCancel={() => (archiving = null)}>
+  <Dialog title="Archive this {archiving.element.kind === 'chapter' ? 'chapter' : archiving.element.kind === 'module' ? 'section' : archiving.element.kind === 'division' ? divisionWord : archiving.element.kind}" action="Archive" ready busy={archiveBusy} problem={archiveProblem} onSubmit={() => archiving && archiveElement(archiving)} onCancel={() => (archiving = null)}>
     <p class="hint">“{archiving.element.name}” leaves the book and moves to the game's archive folder, with a note of where it stood. The file is kept, so nothing is lost.</p>
     {#if archiving.origin === 'engine'}<p class="hint">It is part of {engineName}, so it leaves every game built on {engineName}, not this world's alone.</p>{/if}
   </Dialog>

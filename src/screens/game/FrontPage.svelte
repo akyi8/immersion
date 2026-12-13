@@ -23,6 +23,7 @@
     contents,
     noText = false,
     owner = null,
+    titleId = '',
   }: {
     place: string;
     name: string;
@@ -36,6 +37,8 @@
     noText?: boolean;
     /** Whose this part is, shown as a pill: the base game's, or the world's own. */
     owner?: { engineName: string; worldName?: string } | null;
+    /** The page's id, which a menu's Rename asks for to put the cursor in the title. */
+    titleId?: string;
   } = $props();
 
   let heading = $state((() => name)());
@@ -61,7 +64,7 @@
 <article class="front">
   <GameBanner url={picture?.url ?? null} frame={picture?.frame ?? null} {place} {choices} {onFrame}>
     {#snippet title()}
-      <input class="title" type="text" use:retitle={{ id: '', name: heading, rename }} aria-label="Title" autocomplete="off" />
+      <input class="title" type="text" use:retitle={{ id: titleId, name: heading, rename }} aria-label="Title" autocomplete="off" />
     {/snippet}
   </GameBanner>
   <div class="status-row">{#if owner}<CoreMark engineName={owner.engineName} worldName={owner.worldName ?? ''} />{/if}<span class="status">{said(saver.status)}</span></div>

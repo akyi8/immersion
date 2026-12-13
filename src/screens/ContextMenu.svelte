@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { contextMenu } from '../lib/contextMenu.svelte';
+  import { browserMenuFits, contextMenu } from '../lib/contextMenu.svelte';
 
   // The one right-click menu, placed at the pointer and kept inside the window.
   let menu: HTMLDivElement | undefined = $state();
@@ -43,7 +43,8 @@
   }
 </script>
 
-<svelte:window onkeydown={onkey} onresize={() => contextMenu.close()} />
+<!-- One rule for every module: a right click that no row answered shows nothing, unless it is in text being written or over selected text (Mike, December 13, 2026). -->
+<svelte:window onkeydown={onkey} onresize={() => contextMenu.close()} oncontextmenu={(e) => !e.defaultPrevented && !browserMenuFits(e.target) && e.preventDefault()} />
 
 {#if contextMenu.open}
   <div class="catch" role="presentation" onmousedown={() => contextMenu.close()} oncontextmenu={(e) => (e.preventDefault(), contextMenu.close())}></div>

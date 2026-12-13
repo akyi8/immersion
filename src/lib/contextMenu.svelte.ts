@@ -25,6 +25,8 @@ class ContextMenu {
   show(event: MouseEvent, items: MenuEntry[], at?: { x: number; y: number }) {
     event.preventDefault();
     event.stopPropagation();
+    // A row with nothing to offer shows nothing, and never the browser's own menu.
+    if (!items.some((i) => i !== 'separator')) return;
     const from = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
     const keyed = event.detail === 0 && event.clientX === 0 && event.clientY === 0;
     const box = keyed && !at ? from?.getBoundingClientRect() : null;
@@ -45,3 +47,16 @@ class ContextMenu {
 }
 
 export const contextMenu = new ContextMenu();
+
+/**
+ * Whether the browser's own right-click menu belongs here (Mike, December 13, 2026). It
+ * stays in text that can be typed in, where it holds the spelling, copy, and paste, and
+ * over selected text, where it copies. Everywhere else in the app a right click shows the
+ * app's own menu or nothing, so a row without actions never shows a web page's menu.
+ */
+export function browserMenuFits(target: EventTarget | null): boolean {
+  const el = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+  if (el?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return true;
+  const sel = typeof window !== 'undefined' ? window.getSelection() : null;
+  return !!sel && !sel.isCollapsed && sel.toString().trim() !== '';
+}

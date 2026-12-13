@@ -4,7 +4,7 @@ import { MemoryFs } from '../fs/memory.ts';
 import { merge3 } from '../editor/merge.ts';
 import { bookTree, loadGame, type Game, type Placed } from './game.ts';
 import type { Element } from './elements.ts';
-import { addElement, archiveElement, makeWorldTwin, placeRule, placeSection, saveElement, type Save } from './edit.ts';
+import { addDivision, addElement, archiveElement, makeWorldTwin, placeRule, placeSection, saveElement, type Save } from './edit.ts';
 
 const kindFile = (name: string) => `---\nname: ${name}\nfields: []\n---\n`;
 const el = (kind: string, name: string, more = '', body = '') => `---\nname: ${name}\nkind: ${kind}\ntags: [ ${kind} ]\n${more}---\n${body ? `\n${body}\n` : ''}`;
@@ -130,4 +130,19 @@ test('archiving twice gives the second file a number and loses nothing', async (
   await archiveElement(game, at(game, 'engine:module/carrying'), saver(game));
   assert.match(await f.engine.readText('archive/elements/module/carrying.md'), /You carry what you can lift\./);
   assert.match(await f.engine.readText('archive/elements/module/carrying-2.md'), /A second one\./);
+});
+
+test('a new division goes after the last one, in the base game and in a world', async () => {
+  const f = files();
+  let game = await open(f);
+  const core = await addDivision(game, 'engine', 'The Narrator');
+  assert.equal(core, 'engine:division/the-narrator');
+  game = await open(f);
+  assert.deepEqual(bookTree(game, 'engine')!.divisions.map((d) => d.placed.element.name), ['The Protagonist', 'The Narrator']);
+  const own = await addDivision(game, 'world', 'Sea Lore');
+  assert.equal(own, 'world:division/sea-lore');
+  game = await open(f);
+  // The world's book follows the base game's and adds its own division at the end.
+  assert.deepEqual(bookTree(game, 'world')!.divisions.map((d) => d.placed.element.name), ['The Protagonist', 'The Narrator', 'Sea Lore']);
+  assert.match(await f.world.readText('game/book.md'), /division\/sea-lore/);
 });

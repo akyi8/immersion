@@ -1,7 +1,7 @@
 import { freePath } from '../archive.ts';
 import { splitHeader, withHeader } from '../world.ts';
 import { newElement, readElement, withChanges, writeElement, type Element } from './elements.ts';
-import { isExpansion, keyOf, pathIn, refOf, sourceOf, type Game, type Origin, type Placed, type Source } from './game.ts';
+import { bookTree, isExpansion, keyOf, pathIn, refOf, sourceOf, type Game, type Origin, type Placed, type Source } from './game.ts';
 
 /**
  * Changing a game's files (code review, November 21, item C6). Everything here writes to
@@ -54,6 +54,29 @@ export async function addElement(game: Game, origin: Origin, kindId: string, nam
   const src = homeOf(game, origin);
   await src.fs.writeText(pathIn(src, e.path), writeElement(e, kind));
   return `${origin}:${refOf(e)}`;
+}
+
+/**
+ * Adds a division at the end of a book's divisions (Mike, December 13, 2026), after the
+ * last one and so before the back matter and a CRPG's appendices. The division is the
+ * book's own: the base game's in the base game's book, the world's in the world's.
+ * Returns its key.
+ */
+export async function addDivision(game: Game, origin: Origin, name: string): Promise<string> {
+  const book = origin === 'engine' ? game.engine : game.world;
+  if (!book) throw new Error('This book has no folder to write in.');
+  // A world's list can be shorter than the base game's, when the base game gained a
+  // division since, so it starts from every division the world's book shows now. A base
+  // game's division the world has no file for is named with its origin, so the world's
+  // list does not read it as one of the world's own.
+  const shown = origin === 'world' && game.engine ? (bookTree(game, 'world')?.divisions.map((d) => (d.placed.origin === 'engine' ? `engine:${refOf(d.placed.element)}` : refOf(d.placed.element))) ?? null) : null;
+  const key = await addElement(game, origin, 'division', name);
+  const file = pathIn(book, 'book.md');
+  const text = (await book.fs.exists(file)) ? await book.fs.readText(file) : '';
+  const was = splitHeader(text).header.divisions;
+  const list = shown ?? (Array.isArray(was) ? was.map(String) : []);
+  await book.fs.writeText(file, withHeader(text, { divisions: [...list, key.slice(key.indexOf(':') + 1)] }));
+  return key;
 }
 
 /**
