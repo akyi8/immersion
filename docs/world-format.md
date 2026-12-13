@@ -464,6 +464,8 @@ An element's file is named for the element. Its id is the slug of its name: the 
 
 Renaming an element in the app moves its file to the new id once typing stops. The picture beside the file moves with it. A world's own file for a core part, its twin, keeps the core part's id, so it moves with the core part and never follows a name of its own. An add-on is named for the part it extends, as "The book" describes, so it also moves with that part. In the same step the app rewrites every reference to the element in the engine, the world, and the world's expansions: a chapter's `items`, a division's `sections`, a book's `divisions`, `chapters`, `front_matter`, and `back_matter`, an add-on's `extends`, a reskin's `reskins`, and `set_aside` in the world's `choices.md`.
 
+Files named before this rule can differ from what they hold. The app leaves them as they are until the element is renamed, or until the writer uses Tidy file names at the foot of the sidebar, which lists every such file in the book on screen with the name it would take and renames them together, each one by the steps above.
+
 Other worlds built on the same engine are closed when one of its elements is renamed, so their references cannot be rewritten at that moment. The engine's element therefore keeps its earlier ids in `was:`:
 
 ```markdown

@@ -7,7 +7,7 @@
   import { labelIcon } from '../../lib/icons.svelte';
   import { hasLabel } from '../../lib/game/labels';
   import { baseGameHere } from '../../lib/game/base';
-  import { fileIdFor, followName, healRefs, type Moved } from '../../lib/game/rename';
+  import { fileIdFor, followName, healRefs, mismatches, type Moved } from '../../lib/game/rename';
   import AppendixPage, { type Appendix } from './AppendixPage.svelte';
   import { MemoryFs } from '../../lib/fs/memory';
   import { account } from '../../lib/account.svelte';
@@ -695,6 +695,40 @@
     }
   }
 
+  // Tidy file names (Mike, December 13, 2026): files from before names led their files
+  // are listed with the names they would take, and renamed together on the writer's word.
+  const untidy = $derived(game && bookOrigin ? mismatches(game, bookOrigin) : []);
+  let tidying = $state(false);
+  let tidyBusy = $state(false);
+  let tidyProblem = $state('');
+  async function tidy() {
+    if (!game || !bookOrigin) return;
+    tidyBusy = true;
+    tidyProblem = '';
+    await saveAll();
+    const origin = bookOrigin;
+    const failed: string[] = [];
+    try {
+      // One at a time, reading the game again after each, so every rename sees the last one's pointers.
+      for (const { placed } of mismatches(game, origin)) {
+        const p = game?.elements.find((x) => x.key === placed.key);
+        if (!game || !p || !fileIdFor(game, p)) continue;
+        try {
+          const moved = await followName(game, p);
+          for (const m of moved) movedTo.set(m.from, m.to);
+          await load();
+          for (const m of moved) followPanes(m);
+        } catch (e) {
+          failed.push(`${placed.element.name}: ${errorText(e)}`);
+        }
+      }
+    } finally {
+      tidyBusy = false;
+    }
+    if (failed.length) tidyProblem = `These kept their old file names: ${failed.join('; ')}`;
+    else tidying = false;
+  }
+
   let archiving = $state<Placed | null>(null);
   let archiveBusy = $state(false);
   let archiveProblem = $state('');
@@ -1111,6 +1145,9 @@
         {#if game?.books.world && game.books.engine && bookOrigin === 'world'}
           <button type="button" class="base-book" title="The book every {gameWord} built on {engineName} starts from: its title page, its divisions, and their order" onclick={() => (chosen = 'engine')}>{crpg ? "The base CRPG's book" : "The base game's book"}</button>
         {/if}
+        {#if untidy.length}
+          <button type="button" class="base-book" title="Files whose names differ from what they hold, from before file names followed names" onclick={() => ((tidyProblem = ''), (tidying = true))}>Tidy file names ({untidy.length})</button>
+        {/if}
         {#if game && (game.expansions.length || bookOrigin === 'world')}
           <h2 class="label">Expansions</h2>
           {#each game.expansions as x (x.origin)}
@@ -1368,6 +1405,20 @@
   </Dialog>
 {/if}
 
+{#if tidying}
+  <Dialog title="Tidy file names" action="Rename {untidy.length === 1 ? 'it' : `all ${untidy.length}`}" ready={untidy.length > 0} busy={tidyBusy} problem={tidyProblem} onSubmit={tidy} onCancel={() => (tidying = false)}>
+    <p class="hint">
+      These files are named differently from what they hold. Renaming gives each file its name, and every link to it is changed to match.
+      {#if bookOrigin === 'engine'}Worlds built on {engineName} catch up the next time they are opened.{/if}
+    </p>
+    <ul class="tidy">
+      {#each untidy as m (m.placed.key)}
+        <li><span class="what">{m.placed.element.name}</span> <code>{m.placed.element.id}.md</code> → <code>{m.to}.md</code></li>
+      {/each}
+    </ul>
+  </Dialog>
+{/if}
+
 <!-- ICONS TRIAL -->
 {#if pickingIcon}
   <IconPicker what={pickingIcon.name} current={iconOf(pickingIcon.label)} start="objects" onPick={pickIcon} onCancel={() => (pickingIcon = null)} />
@@ -1410,6 +1461,20 @@
   .back-to-world .label {
     font-size: calc(10.5px * var(--type));
     color: var(--accent);
+  }
+  .tidy {
+    max-height: 50vh;
+    overflow: auto;
+    margin: 0.5rem 0 0;
+    padding-left: 1.1rem;
+    font-size: 0.9rem;
+  }
+  .tidy li {
+    margin: 0.2rem 0;
+  }
+  .tidy code {
+    font-size: 0.8rem;
+    color: var(--muted);
   }
   .base-book {
     display: block;
