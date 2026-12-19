@@ -7,6 +7,8 @@
   import { dropImage } from '../../lib/drop';
   import { appVersion } from '../../lib/version';
   import { contextMenu } from '../../lib/contextMenu.svelte';
+  import { pathItems } from '../../lib/copyPath.svelte';
+  import { inDesktopApp } from '../../lib/runtime';
   import NewWorld from './NewWorld.svelte';
   import AddWorld from './AddWorld.svelte';
   import WorldDetails from './WorldDetails.svelte';
@@ -285,6 +287,7 @@
       { label: isArchived(world) ? 'Unarchive' : 'Archive', run: () => archive(world, !isArchived(world)), disabled: world.missing },
       'separator',
       { label: 'Remove from this page', run: () => forget(world) },
+      ...(inDesktopApp ? pathItems({ abs: world.path }) : []),
     ]);
   }
 </script>

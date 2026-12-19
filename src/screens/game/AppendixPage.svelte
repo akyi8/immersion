@@ -14,6 +14,8 @@
     catalog: { kind: string; aspects: { name: string; text: string }[] }[];
     /** Opens the division in its RPG, where it is written, or null when the RPG cannot be opened from here. */
     open: (() => void) | null;
+    /** The division's file in its RPG, for Copy path, when it was found. */
+    file?: { fs: object; path: string };
     /** Why the appendix could not be read, when it could not. */
     problem: string;
   }

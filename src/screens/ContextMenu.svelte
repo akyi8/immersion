@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { browserMenuFits, contextMenu } from '../lib/contextMenu.svelte';
+  import { copied } from '../lib/copyPath.svelte';
 
   // The one right-click menu, placed at the pointer and kept inside the window.
   let menu: HTMLDivElement | undefined = $state();
@@ -59,6 +60,14 @@
   </div>
 {/if}
 
+<!-- What Copy path just put on the clipboard (Mike, December 19, 2026). It can be selected, which is the way out when copying is refused. -->
+{#if copied.text}
+  <div class="copied" class:problem={copied.problem} role="status" onmouseenter={() => copied.hold()} onmouseleave={() => copied.release()}>
+    <span class="what">{copied.problem ? 'Copying was refused here. Select the path to copy it by hand:' : 'Copied'}</span>
+    <span class="path">{copied.text}</span>
+  </div>
+{/if}
+
 <style>
   .catch {
     position: fixed;
@@ -96,6 +105,36 @@
     color: var(--muted);
     opacity: 0.5;
     cursor: default;
+  }
+  .copied {
+    position: fixed;
+    z-index: 32;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    align-items: baseline;
+    max-width: min(720px, calc(100vw - 48px));
+    padding: 10px 14px;
+    background: var(--surface);
+    border: 1px solid var(--edge);
+    border-radius: var(--round);
+    box-shadow: 0 10px 28px var(--scrim);
+    font-size: calc(13px * var(--type));
+    user-select: text;
+  }
+  .copied .what {
+    flex: none;
+    color: var(--muted);
+  }
+  .copied.problem .what {
+    color: var(--danger);
+  }
+  .copied .path {
+    color: var(--text);
+    overflow-wrap: anywhere;
   }
   .separator {
     height: 1px;

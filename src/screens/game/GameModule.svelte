@@ -16,6 +16,7 @@
   import { errorText } from '../../lib/errors';
   import Dialog from '../shelf/Dialog.svelte';
   import { pageActions } from '../../lib/pane.svelte';
+  import { pathItems } from '../../lib/copyPath.svelte';
   import { contextMenu, type MenuEntry } from '../../lib/contextMenu.svelte';
   import { titleFocus } from '../../lib/retitle';
   import { saveAll } from '../../lib/saves';
@@ -283,6 +284,7 @@
       if (!d) return { ...NO_APPENDIX, ref, name: id, from, problem: `${from} has no division called ${id}, so this appendix is empty.` };
       const text = (p: Placed) => printedText(rpg, p, own).map((t) => t.text).filter((t) => t.trim()).join('\n\n');
       const pane = `${DIV}${d.placed.key}`;
+      const home = sourceOf(rpg, d.placed);
       const open = base ? (rel && onOpenWorld ? () => onOpenWorld!(rel, 'rpg', pane) : null) : rpgOn ? () => nav.openIn('rpg', pane) : null;
       return {
         ref,
@@ -296,6 +298,7 @@
         })),
         catalog: d.catalog.map((c) => ({ kind: c.kind.plural, aspects: c.elements.map((e) => ({ name: e.element.name, text: e.element.fields.flavor ? String(e.element.fields.flavor) : e.element.flavor.split('\n')[0] })) })),
         open,
+        file: { fs: home.fs, path: pathIn(home, d.placed.element.path) },
         problem: !base && !rpgOn ? 'Turn on RPG in Settings, under Modules, to open it from here.' : '',
       };
     });
@@ -751,7 +754,23 @@
 
   // A rule, a section, or an element offers its menu from the corner of its page and from a
   // right click on its row: Rename, which puts the cursor in its title, and Archive.
+  /** A row's menu: what can be done to it, then Copy path and Copy full path for its file (Mike, December 19, 2026). */
   function menuFor(id: string): MenuEntry[] {
+    return [...actionsFor(id), ...fileItems(id)];
+  }
+  /** The file a book row stands for: the title page's `book.md`, or the element's own file. */
+  function fileItems(id: string): MenuEntry[] {
+    if (!game) return [];
+    if (id.startsWith(FRONT)) {
+      const src = keyIn(id) === 'engine' ? game.engine : game.world;
+      return src ? pathItems(src.fs, pathIn(src, 'book.md')) : [];
+    }
+    const p = byKey.get(keyIn(id));
+    if (!p) return [];
+    const src = sourceOf(game, p);
+    return pathItems(src.fs, pathIn(src, p.element.path));
+  }
+  function actionsFor(id: string): MenuEntry[] {
     if (id.startsWith(FRONT)) return frontMenu();
     if (id.startsWith(DIV)) return divisionMenu(id);
     const p = byKey.get(keyIn(id));
@@ -1278,6 +1297,8 @@
                 contextMenu.show(e, [
                   { label: 'Open', run: () => nav.open(`${APP}${a.ref}`) },
                   { label: `Open in ${a.from}`, run: () => a.open?.(), disabled: !a.open },
+                  // The appendix is written in its RPG, so the path copied is the RPG's file.
+                  ...pathItems(a.file?.fs, a.file?.path),
                 ])}>
               <span>{a.name}</span><span class="n">{a.from}</span>
             </button>

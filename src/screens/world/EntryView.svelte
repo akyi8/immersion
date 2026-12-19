@@ -3,6 +3,7 @@
   import type { WikiIndex } from '../../lib/index/wiki';
   import { folderLabel } from '../../lib/index/wiki';
   import type { WorldFs } from '../../lib/fs/types';
+  import { pathItems } from '../../lib/copyPath.svelte';
   import { renderBody, type View } from '../../lib/render';
   import type { ImageSource } from '../../lib/fs/types';
   import { dropImage } from '../../lib/drop';
@@ -222,6 +223,7 @@
       { label: 'Move to another category', run: () => void actions?.start('move') },
       'separator',
       { label: 'Archive', run: () => void actions?.start('archive') },
+      ...pathItems(fs, id),
     ]);
     return () => pageActions.clear(id);
   });

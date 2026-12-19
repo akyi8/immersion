@@ -3,6 +3,7 @@
   import { counted } from '../../lib/story/book';
   import type { WikiIndex } from '../../lib/index/wiki';
   import type { WorldFs } from '../../lib/fs/types';
+  import { pathItems } from '../../lib/copyPath.svelte';
   import type { Manuscript, Place, StoryIndex } from '../../lib/story/index';
   import { folderSource, type OutlineSource } from '../../lib/story/outlineSource';
   import EntryEditor from '../world/EntryEditor.svelte';
@@ -195,7 +196,7 @@
     if (about.kind === 'chapter') {
       // A chapter that is its own page is renamed by typing over its title, and archived from here.
       if (!onChapterRename || !onChapterArchive) return;
-      pageActions.set(id, [{ label: 'Rename', run: () => titleFocus.request(id) }, 'separator', { label: 'Archive', run: onChapterArchive }]);
+      pageActions.set(id, [{ label: 'Rename', run: () => titleFocus.request(id) }, 'separator', { label: 'Archive', run: onChapterArchive }, ...pathItems(fs, id)]);
       return () => pageActions.clear(id);
     }
     pageActions.set(id, [
@@ -203,6 +204,7 @@
       { label: 'Rename', run: () => (about?.kind === 'book' && mode !== 'outline' ? pieceActions?.start('rename') : titleFocus.request(id)) },
       'separator',
       { label: 'Archive', run: () => pieceActions?.start('archive') },
+      ...pathItems(fs, id),
     ]);
     return () => pageActions.clear(id);
   });

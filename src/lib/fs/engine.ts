@@ -1,6 +1,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { picturePath, type DirEntry, type ImageSource } from './types';
 import type { GameFs } from '../game/game';
+import { placeFiles } from '../where';
 
 /**
  * An engine folder a world's game is built on (Cerys, November 7), reached through the
@@ -12,6 +13,7 @@ export class EngineFs implements GameFs {
   private engine: string;
   constructor(engine: string) {
     this.engine = engine;
+    placeFiles(this, { lib: engine });
   }
 
   readText(path: string): Promise<string> {

@@ -1,5 +1,6 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { placeFiles } from '../where';
 import { picturePath, type DirEntry, type ImageSource, type Pending, type SyncReport, type WorldFs } from './types';
 
 /** The real world folder on disk, reached through the Rust backend. */
@@ -17,6 +18,7 @@ export class DiskFs implements WorldFs {
     let hash = 0;
     for (const ch of worldPath) hash = (Math.imul(hash, 31) + ch.charCodeAt(0)) | 0;
     this.worldTag = (hash >>> 0).toString(36);
+    placeFiles(this, { abs: worldPath });
   }
 
   readText(path: string): Promise<string> {

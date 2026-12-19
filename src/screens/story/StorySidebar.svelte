@@ -6,6 +6,7 @@
   import type { Manuscript, Place, Section, StoryIndex } from '../../lib/story/index';
   import type { Activity } from '../../lib/story/activity';
   import type { WorldFs } from '../../lib/fs/types';
+  import { pathItems } from '../../lib/copyPath.svelte';
   import { contextMenu, type MenuEntry } from '../../lib/contextMenu.svelte';
   import PieceActions from './PieceActions.svelte';
 
@@ -188,6 +189,7 @@
       // folder opens on a title page, which shows no title of its own, so it asks in a form.
       { label: 'Rename', run: () => (m.kind === 'file' ? (openManuscript(m), titleFocus.request(m.path, () => void act('rename', m))) : void act('rename', m)) },
       { label: 'Archive', run: () => act('archive', m) },
+      ...pathItems(fs, m.path),
     );
     contextMenu.show(event, items, at);
   }
@@ -213,6 +215,7 @@
       items.push('separator');
       items.push({ label: 'Archive', run: () => onArchiveChapter(m, s) });
     }
+    items.push(...pathItems(fs, s.path));
     contextMenu.show(event, items, where);
   }
 

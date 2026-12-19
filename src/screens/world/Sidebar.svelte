@@ -5,6 +5,7 @@
   import type { WikiIndex, Folder } from '../../lib/index/wiki';
   import { folderLabel } from '../../lib/index/wiki';
   import type { WorldFs } from '../../lib/fs/types';
+  import { pathItems } from '../../lib/copyPath.svelte';
   import type { Navigator } from '../../lib/nav.svelte';
   import CategoryActions from './CategoryActions.svelte';
   import EntryActions from './EntryActions.svelte';
@@ -188,6 +189,7 @@
       ...(icons.on ? [{ label: 'Icon…', run: () => (picking = { kind: 'entry', id }) }] : []),
       { label: 'Move to another category', run: () => entryForm(id, 'move') },
       { label: 'Archive', run: () => entryForm(id, 'archive') },
+      ...pathItems(fs, id),
     ]);
   }
 
@@ -200,6 +202,7 @@
       // ICONS TRIAL
       ...(icons.on ? [{ label: 'Icon…', run: () => (picking = { kind: 'category', path: folder.path, name: folderLabel(folder.name) }) }] : []),
       { label: 'Archive category', run: () => categoryForm(folder, 'archive') },
+      ...pathItems(fs, folder.path),
     ]);
   }
 

@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import type { WikiIndex } from '../../lib/index/wiki';
   import type { WorldFs } from '../../lib/fs/types';
+  import { pathItems } from '../../lib/copyPath.svelte';
   import type { Navigator } from '../../lib/nav.svelte';
   import type { View } from '../../lib/render';
   import { ui } from '../../lib/ui.svelte';
@@ -326,8 +327,11 @@
       ...(t.kind === 'rulebook' || t.kind === 'handout' ? [{ label: 'Open in a new window', run: () => toWindow(t.path) }] : []),
       'separator',
       { label: 'Archive', run: () => start({ kind: 'archive', what: t.kind, was: name, run: archive }) },
+      ...pathItems(fs, fileOf(t)),
     ];
   }
+  /** Where a row is on disk: a campaign's card, an adventure's folder, a session's log or plan, or the file itself. */
+  const fileOf = (t: Thing) => (t.kind === 'campaign' ? t.c.card : t.kind === 'adventure' ? t.a.path : t.kind === 'session' ? (t.s.log ?? t.s.plan ?? '') : t.path);
 
   async function moveAdventure(c: Campaign, path: string, before: string | null) {
     problem = '';
