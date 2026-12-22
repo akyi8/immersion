@@ -544,6 +544,7 @@
     background: var(--surface);
   }
   .fold {
+    box-sizing: border-box;
     width: 26px;
     flex-shrink: 0;
     display: grid;

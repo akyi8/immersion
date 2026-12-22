@@ -482,11 +482,10 @@
     }
   }
 
-  /** A form is open, which shows what went wrong itself. */
-  const asking = $derived(!!(settling || joining || leaving || renaming || archivingChapter || creating || making));
-
   // Making a note into a manuscript is its own step, and shows what will change first.
   let making = $state<{ note: Manuscript; title: string; subtitle: string; series: string; author: string; chapters: string[]; front: string[]; back: string[] } | null>(null);
+  /** A form is open, which shows what went wrong itself. */
+  const asking = $derived(!!(settling || joining || leaving || renaming || archivingChapter || creating || making));
   async function startMaking(note: Manuscript) {
     problem = '';
     try {
@@ -706,7 +705,7 @@
       <!-- svelte-ignore a11y_autofocus -->
       <input id="story-join-new" type="text" bind:value={joinNew} autofocus autocomplete="off" />
     {/if}
-    {#if joinTo}<p class="hint">{joining.title} becomes {seriesLine(nextPlace(story?.manuscripts ?? [], joinTo)).replace(/^The /, 'the ')}. Its files stay where they are.</p>{/if}
+    {#if joinTo}<p class="hint">{joining.title} becomes {seriesLine(nextPlace(story?.manuscripts ?? [], joinTo)).replace(/^The /, 'the ')}. {joining.kind === 'file' ? 'The page stays' : 'Its files stay'} where {joining.kind === 'file' ? 'it is' : 'they are'}.</p>{/if}
   </Dialog>
 {/if}
 
