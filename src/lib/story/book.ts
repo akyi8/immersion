@@ -1,6 +1,7 @@
 import { slugify } from '../slug.ts';
 import { splitHeader, withHeader } from '../world.ts';
 import { headingsOf, titleFromName } from './index.ts';
+import { fileTitle, leadingBeats, setBeat } from './outline.ts';
 
 /**
  * A manuscript's title page (Cerys, October 25). It is kept as fields in the header of
@@ -112,6 +113,14 @@ export function withTitlePage(bookText: string, page: TitlePage): string {
   return out;
 }
 
+/** Sets a beat under a book's or a note's title heading, keeping its header. One with no heading gains it. */
+export function setBeatUnderTitle(text: string, title: string, thread: string, beat: string): string {
+  const split = splitHeader(text);
+  const head = text.slice(0, text.length - split.body.length);
+  const body = fileTitle(split.body) ? split.body : `# ${title}\n\n${split.body.replace(/^\n+/, '')}`;
+  return head + setBeat(body, fileTitle(body)!.offset, thread, beat);
+}
+
 /** A new `book.md` with nothing but its title page. */
 export function newBook(page: TitlePage): string {
   return withTitlePage(`# ${page.title.trim()}\n`, page);
@@ -139,7 +148,8 @@ const SUBTITLE_WORDS = 15;
  * Turns a manuscript kept as one file into the files of a manuscript folder (Cerys,
  * October 25): `book.md` with the title page, a file for each chapter, and pages such as
  * a dedication in `front/` and `back/`. A title page typed out as text under the title
- * becomes the title page's fields. Paths are relative to the new folder.
+ * becomes the title page's fields, and fields already in the header, such as its series and
+ * number, are kept. Paths are relative to the new folder.
  */
 export function fileToFolder(source: string, fileName: string): { title: string; files: Record<string, string> } {
   const { header, body } = splitHeader(source);
@@ -151,10 +161,14 @@ export function fileToFolder(source: string, fileName: string): { title: string;
   const chapters = headings.filter((h) => h.level === level);
 
   const startOfPreamble = titleHeading ? body.indexOf('\n', titleHeading.offset) + 1 || body.length : 0;
-  const preamble = body.slice(startOfPreamble, chapters[0]?.offset ?? body.length);
+  let preamble = body.slice(startOfPreamble, chapters[0]?.offset ?? body.length);
 
-  // The title page, when it was typed out under the title.
-  const page = blankPage(title);
+  // The title page, from the header, and from what was typed out under the title.
+  const page: TitlePage = { ...readTitlePage(source, title), title };
+  // In a note that is part of a series, the beats under its title are its place on the
+  // series board, so they go with the title page and not with the first chapter.
+  const ofSeries = page.series ? leadingBeats(preamble) : { beats: [], rest: preamble };
+  preamble = ofSeries.rest;
   const kept: string[] = [];
   for (const line of preamble.split('\n')) {
     const t = line.trim();
@@ -198,6 +212,7 @@ export function fileToFolder(source: string, fileName: string): { title: string;
   let last = blocks.length - 1;
   while (last >= first && BACK.test(blocks[last].title)) last--;
 
+  for (const b of ofSeries.beats) book = setBeatUnderTitle(book, title, b.thread, b.text);
   const files: Record<string, string> = { 'book.md': book };
   const n = (i: number) => String(i + 1).padStart(2, '0');
   const name = (b: { title: string }, i: number) => `${n(i)}-${slugify(b.title) || 'chapter'}.md`;

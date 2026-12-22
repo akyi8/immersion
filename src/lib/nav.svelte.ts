@@ -85,9 +85,20 @@ export class Navigator {
    * takes its place, or it closes when `to` is null.
    */
   replace(from: string, to: string | null) {
+    this.replaceAll(new Map([[from, to]]));
+  }
+
+  /**
+   * Follows several things that moved together, such as the chapters renumbered after one
+   * left, as one step of history. Each is followed from where it was before any of them moved.
+   */
+  replaceAll(moves: ReadonlyMap<string, string | null>) {
     const rows: Location['rows'] = {};
     for (const [module, row] of Object.entries(this.current.rows) as [Module, string[]][]) {
-      rows[module] = row.flatMap((id) => (id === from ? (to ? [to] : []) : [id]));
+      rows[module] = row.flatMap((id) => {
+        const to = moves.has(id) ? moves.get(id) : id;
+        return to ? [to] : [];
+      });
     }
     this.push({ ...this.current, rows });
   }

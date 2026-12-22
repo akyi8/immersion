@@ -115,7 +115,7 @@
         const out: Findable[] = [];
         for (const m of s.manuscripts) {
           if (m.kind === 'file') {
-            out.push({ kind: 'Note', name: m.title, detail: PLACES[m.place], run: go(() => nav.openIn('story', m.path)) });
+            out.push({ kind: 'Note', name: m.title, detail: m.series ? `${m.series} · ${PLACES[m.place]}` : PLACES[m.place], run: go(() => nav.openIn('story', m.path)) });
             continue;
           }
           out.push({ kind: 'Manuscript', name: m.title, detail: m.series ? `${m.series} · ${PLACES[m.place]}` : PLACES[m.place], run: go(() => nav.openIn('story', m.book ?? m.sections[0]?.path ?? m.path)) });

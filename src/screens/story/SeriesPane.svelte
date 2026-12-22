@@ -112,6 +112,8 @@
             onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} />
           <datalist id="book-words-{uid}">{#each BOOK_WORDS as w}<option value={w}></option>{/each}</datalist>
         </label>
+        <!-- Notes have no parts, so a series of nothing but notes has no word for them. -->
+        {#if partWords.length}
         <label class="name">
           <span class="label">Its parts are called</span>
           <input
@@ -124,8 +126,9 @@
             onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} />
           <datalist id="part-words-{uid}">{#each WORDS as w}<option value={w}></option>{/each}</datalist>
         </label>
+        {/if}
         <button type="button" class="about-toggle" aria-expanded={about} onclick={() => (about = !about)}>About series boards</button>
-        {#if about}<p class="about">Each book's beats on the series threads are kept in its title page file, under its title.</p>{/if}
+        {#if about}<p class="about">Each book's beats on the series threads are kept in its title page file, under its title, and a note's in the note, under its title.</p>{/if}
       </div>
     {/if}
   </div>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { errorText } from '../../lib/errors';
-  import { counted } from '../../lib/story/book';
+  import { counted, seriesLine } from '../../lib/story/book';
   import type { WikiIndex } from '../../lib/index/wiki';
   import type { WorldFs } from '../../lib/fs/types';
   import { pathItems } from '../../lib/copyPath.svelte';
@@ -153,7 +153,7 @@
     const where = PLACE_LABELS[m.place];
     const chapters = m.kind === 'file' ? m.sections.filter((s) => s.depth === 2).length : m.sections.length;
     const summary = `${words(m.words)}${chapters ? ` · ${counted(chapters, m.partWord)}` : ''}`;
-    if (m.kind === 'file') return { kind: 'note' as const, title: m.title, label: `${where} · Note`, meta: words(m.words) };
+    if (m.kind === 'file') return { kind: 'note' as const, title: m.title, label: `${where} · ${m.series ? seriesLine({ series: m.series, number: m.number, seriesWord: m.seriesWord }) : 'Note'}`, meta: words(m.words) };
     if (id === m.book) return { kind: 'book' as const, title: m.title, label: `${where} · Title page`, meta: summary };
     const i = m.sections.findIndex((s) => s.path === id);
     if (i >= 0) {
@@ -228,6 +228,9 @@
     {/if}
     {#if about.kind === 'note' && owner && onMakeManuscript}
       <button type="button" class="action" onclick={() => onMakeManuscript(owner!)}>Make it a manuscript…</button>
+    {/if}
+    {#if about.kind === 'note' && owner?.series && onSeries}
+      <button type="button" class="action" onclick={() => onSeries(owner!.series!)}>The {owner.series.replace(/^the\s+/i, '')} board</button>
     {/if}
   {/if}
 {/snippet}
@@ -306,7 +309,7 @@
                 cursor = pos;
                 onCursor(pos);
               }}
-              onOutline={source ? showOutline : undefined}
+              onOutline={source ? showOutline : owner?.kind === 'file' && owner.series && onSeries ? () => onSeries(owner!.series!) : undefined}
               {onMakeEntry}
               onReady={(v) => (editor = v)} />
           {/key}

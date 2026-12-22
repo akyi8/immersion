@@ -171,7 +171,11 @@ The stories folder holds the writing, sorted into three places by how active it 
 
 Moving a piece between places means moving its file or folder between those three folders. The app leaves `export/`, `archive/`, and `old/` out, along with files ending in `.outline.md`, `.notes.md`, or `.summary.md`.
 
-Every piece of writing is one of two kinds. A **note** is a single markdown file with a `# Title`, such as a story seed or working notes. A note has no chapters and no board. A **manuscript** is a folder that holds a `book.md` and its chapters. Anything with chapters is a manuscript, even a short story with only one chapter.
+Every piece of writing is one of two kinds. A **note** is a single markdown file with a `# Title`, such as a story seed or working notes. A note has no chapters and no board of its own, and it can belong to a series. A **manuscript** is a folder that holds a `book.md` and its chapters. Anything with chapters is a manuscript, even a short story with only one chapter.
+
+The app's sidebar lists each place in three groups: series with what is in them, then manuscripts in no series, then notes in no series.
+
+A piece can change what it belongs to without its text changing. A chapter moved out of its manuscript becomes a note in the same place, named for its title without a number. A note or a chapter moved into a manuscript becomes its last chapter, before an epilogue, in the folder that holds its last chapter. The chapters left behind are renumbered. A manuscript whose last chapter moves out keeps its folder and its `book.md`.
 
 ### A manuscript folder
 
@@ -262,11 +266,12 @@ A manuscript's board has one card per chapter, in chapter-number order. A card s
 
 A series board has one card per book in the series. It is the place to plan a series before its books are written.
 
-- **A book joins a series** through `series:` and `number:` in its `book.md`. The series name is matched without regard to capitals, but every book reads best with the same spelling. The board orders books by `number:`, so every book needs its own number.
-- **A series has no file of its own.** It exists because its books name it. Renaming a series means changing `series:` in every one of its books, along with the series' keys in `world.md`.
+- **A book joins a series** through `series:` and `number:` in its `book.md`. The series name is matched without regard to capitals, but every book reads best with the same spelling. The board orders books by `number:`, so every book needs its own number. When one leaves, the app moves the numbers after it up by one.
+- **A note joins a series the same way**, through `series:`, `number:`, and `series_word:` in a header of its own. The note's file then stands in for a `book.md` on the board: its beats sit under its title, and its `series_stages:` is in its header. A series can hold manuscripts and notes together, in one order, so a run of short stories can be nothing but notes. A note has no `part_word:`. When a note in a series is made into a manuscript, its series fields and its beats go to the new `book.md`.
+- **A series has no file of its own.** It exists because its books and notes name it. Renaming a series means changing `series:` in every one of its books, along with the series' keys in `world.md`.
 - **A book's card** is its `book.md`. The card's title is the book's `# Title`, and the card's beats are `> [!outline]-` callouts directly under that heading.
 - **The series' threads** live in `world.md` under `series_threads:`, keyed by the series name. A series with only its main thread needs no entry.
-- **A book not yet written** still needs a manuscript folder, because a card is a `book.md`. A folder in the drawer with a `book.md` and no chapters is enough, and it can gain chapters later without moving.
+- **A book not yet written** still needs a file, because a card is a `book.md` or a note. A folder in the drawer with a `book.md` and no chapters is enough, and it can gain chapters later without moving.
 
 ```yaml
 series_threads:

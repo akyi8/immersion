@@ -111,7 +111,7 @@
           <span>{name}</span><span class="n">{counted(booksIn(name), wordOf(name))}</span>
         </button>
       {:else}
-        <p class="hint">No series yet. A book joins a series from its title page, or start one with + New in Story.</p>
+        <p class="hint">No series yet. Right-click a manuscript or a note in Story to add it to one, or start one with + New there.</p>
       {/each}
       <h2 class="label">Manuscripts</h2>
       {#each manuscripts as m (m.path)}

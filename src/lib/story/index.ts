@@ -14,7 +14,8 @@ import { withoutOutlines } from './outline.ts';
  * chapters in name order, and its `front/` and `back/` folders hold the pages before
  * and after the story, such as a dedication. A folder inside it is a part. A loose file
  * is a note (Cerys, October 26): one page, wherever it sits, until the writer chooses to
- * make it a manuscript.
+ * make it a manuscript. A manuscript or a note can belong to a series, which its `book.md`
+ * or its own header names (Mike, December 22, 2026).
  * `export/` and `archive/` are kept out of the app. Like the wiki index, this can be
  * thrown away and rebuilt from the files at any time.
  */
@@ -64,7 +65,7 @@ export interface Manuscript {
   back: Section[];
   /** The title page, `book.md`, for a folder that has one. */
   book: string | null;
-  /** The series its title page names, and its number in that series. */
+  /** The series its title page names, or a note's own header, and its number in that series. */
   series: string | null;
   number: number | null;
   /** What its parts are called, Chapter unless its title page says otherwise (Cerys, October 31). */
@@ -93,6 +94,20 @@ export function filesOf(m: Manuscript): string[] {
   if (m.book) files.unshift(m.book);
   if (m.kind === 'file') files.unshift(m.path);
   return [...new Set(files)];
+}
+
+/**
+ * The file that holds a piece's title and its place in a series: a manuscript's `book.md`,
+ * or a note itself (Mike, December 22, 2026). Null for a folder with no title page yet.
+ */
+export function pageOf(m: Manuscript): string | null {
+  return m.kind === 'file' ? m.path : m.book;
+}
+
+/** The series fields a header holds, the same in a `book.md` and in a note. */
+function seriesFields(header: Record<string, unknown>): { series: string | null; number: number | null; seriesWord: string } {
+  const word = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '');
+  return { series: word(header.series) || null, number: typeof header.number === 'number' ? header.number : null, seriesWord: word(header.series_word) || 'Story' };
 }
 
 /** Counts the words a reader would see, leaving out markdown marks, headers, and link addresses. */
@@ -208,10 +223,8 @@ export async function buildStoryIndex(fs: WorldFs, root: string): Promise<StoryI
           const text = await fs.readText(path);
           m.title = titleOf(text, dir.split('/').pop()!, true);
           const { header } = splitHeader(text);
-          if (typeof header.series === 'string' && header.series.trim()) m.series = header.series.trim();
-          if (typeof header.number === 'number') m.number = header.number;
+          Object.assign(m, seriesFields(header));
           if (typeof header.part_word === 'string' && header.part_word.trim()) m.partWord = header.part_word.trim();
-          if (typeof header.series_word === 'string' && header.series_word.trim()) m.seriesWord = header.series_word.trim();
           if (typeof header.structure === 'string' && header.structure.trim()) m.structure = header.structure.trim();
           m.modified = Math.max(m.modified ?? 0, e.modified ?? 0) || m.modified;
         } else if (isPiece(e.name)) {
@@ -243,10 +256,8 @@ export async function buildStoryIndex(fs: WorldFs, root: string): Promise<StoryI
           front: [],
           back: [],
           book: null,
-          series: null,
-          number: null,
+          ...seriesFields(splitHeader(text).header),
           partWord: 'Chapter',
-          seriesWord: 'Story',
           structure: null,
         });
       }

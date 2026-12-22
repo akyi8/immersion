@@ -7,10 +7,12 @@
   import type { WikiIndex } from '../../lib/index/wiki';
   import type { WorldFs } from '../../lib/fs/types';
   import type { Navigator } from '../../lib/nav.svelte';
-  import { buildStoryIndex, filesOf, placeFolder, titleFromName, type Manuscript, type Place, type Section, type StoryIndex } from '../../lib/story/index';
+  import { buildStoryIndex, filesOf, pageOf, placeFolder, titleFromName, type Manuscript, type Place, type Section, type StoryIndex } from '../../lib/story/index';
   import { fileSource, folderSource } from '../../lib/story/outlineSource';
   import { makeFolder, moveToPlace, newManuscript, newNote } from '../../lib/story/manage';
   import { fileToFolder, readTitlePage, seriesLine } from '../../lib/story/book';
+  import { endsInEpilogue, moveChapterOut, moveChapterTo, moveNoteInto } from '../../lib/story/chapters';
+  import { addToSeries, nextPlace, seriesMembers, seriesNames, takeOutOfSeries } from '../../lib/story/series';
   import { saveAllUnder, saveNow } from '../../lib/saves';
   import { moveToWindow } from '../../lib/windows';
   import { splitHeader } from '../../lib/world';
@@ -208,6 +210,95 @@
     }
   }
 
+  /**
+   * Moves between manuscripts, notes, and series (Mike, December 22, 2026). What is typed in
+   * the pages involved is saved first, and a page that cannot be saved stops the move. The
+   * files are read again just before, so the move works from what is there now, and open
+   * panes follow every file that changed its name, even when a later step fails.
+   */
+  async function rearrange(pages: string[], run: (now: StoryIndex, went: Map<string, string>) => Promise<unknown>): Promise<boolean> {
+    if (!story) return false;
+    problem = '';
+    const went = new Map<string, string>();
+    try {
+      for (const p of pages) if (!(await saveNow(p))) throw new Error(`${label(p)} has changes that are not saved yet, so nothing was moved. Its page says what it is waiting for.`);
+      await run(await buildStoryIndex(fs, story.root), went);
+      return true;
+    } catch (e) {
+      problem = errorText(e);
+      return false;
+    } finally {
+      await refresh();
+      if (cursor && went.has(cursor.path)) cursor = { ...cursor, path: went.get(cursor.path)! };
+      if (went.size) nav.replaceAll(went);
+    }
+  }
+  /** The same piece in an index read again. */
+  function still(now: StoryIndex, m: Manuscript): Manuscript {
+    const found = now.manuscripts.find((x) => x.path === m.path);
+    if (!found) throw new Error(`${m.title} is not where it was. Try again in a moment.`);
+    return found;
+  }
+  const chapterFiles = (m: Manuscript) => m.sections.map((s) => s.path);
+  /** The files that hold a series' numbers, which are written when a piece leaves it. */
+  const seriesFiles = (m: Manuscript) => (m.series ? seriesMembers(story?.manuscripts ?? [], m.series).flatMap((x) => pageOf(x) ?? []) : []);
+
+  const chapterOut = (m: Manuscript, s: Section) => rearrange(chapterFiles(m), (now, went) => moveChapterOut(fs, still(now, m), s.path, now.root, went));
+
+  // Moving a chapter or a note into a manuscript asks which one.
+  let settling = $state<{ m: Manuscript; s: Section | null } | null>(null);
+  let settleIn = $state('');
+  const homes = $derived((story?.manuscripts ?? []).filter((x) => x.kind === 'folder' && x.path !== settling?.m.path));
+  const chosenHome = $derived(homes.find((x) => x.path === settleIn) ?? null);
+  function askManuscript(m: Manuscript, s: Section | null) {
+    settling = { m, s };
+    problem = '';
+    settleIn = (homes.find((x) => x.place === m.place) ?? homes[0])?.path ?? '';
+  }
+  async function settle() {
+    if (!settling || !chosenHome) return;
+    const { m, s } = settling;
+    const to = chosenHome;
+    busy = true;
+    const pages = [...(s ? chapterFiles(m) : [m.path, ...seriesFiles(m)]), ...chapterFiles(to)];
+    const done = await rearrange(pages, (now, went) =>
+      s ? moveChapterTo(fs, still(now, m), s.path, still(now, to), went) : moveNoteInto(fs, now.manuscripts, still(now, m), still(now, to), went),
+    );
+    busy = false;
+    if (done) settling = null;
+  }
+
+  // Adding to a series asks which one, and a name typed there starts a new one.
+  const NEW_SERIES = '\n';
+  let joining = $state<Manuscript | null>(null);
+  let joinName = $state('');
+  let joinNew = $state('');
+  const allSeries = $derived(seriesNames(story?.manuscripts ?? []));
+  const joinTo = $derived(joinName === NEW_SERIES ? joinNew.trim() : joinName);
+  function askSeries(m: Manuscript) {
+    joining = m;
+    joinNew = '';
+    joinName = allSeries[0] ?? NEW_SERIES;
+    problem = '';
+  }
+  async function join() {
+    if (!joining || !joinTo) return;
+    const m = joining;
+    busy = true;
+    const done = await rearrange(pageOf(m) ? [pageOf(m)!] : [], (now) => addToSeries(fs, now.manuscripts, still(now, m), joinTo));
+    busy = false;
+    if (done) joining = null;
+  }
+
+  // A series exists because something names it, so the last one leaving is asked about first.
+  let leaving = $state<Manuscript | null>(null);
+  const leave = (m: Manuscript) => rearrange(seriesFiles(m), (now) => takeOutOfSeries(fs, now.manuscripts, still(now, m)));
+  function askLeave(m: Manuscript) {
+    problem = '';
+    if (m.series && seriesMembers(story?.manuscripts ?? [], m.series).length === 1) leaving = m;
+    else void leave(m);
+  }
+
   function sourceOf(m: Manuscript) {
     return m.kind === 'file' ? fileSource(fs, m.path) : folderSource(fs, m);
   }
@@ -353,7 +444,7 @@
   const NEW_TITLES: Record<Kind, string> = { manuscript: 'New manuscript', note: 'New note', series: 'New series' };
   const NEW_HINTS: Record<Kind, string> = {
     manuscript: 'A manuscript has a title page and chapters.',
-    note: 'A note is a single page, for ideas, seeds, and working notes.',
+    note: 'A note is a single page, for ideas, working notes, and short stories.',
     series: 'A series starts with its first book. The series board opens beside it.',
   };
   const PLACE_NAMES: Record<Place, string> = { desk: 'on the desk', drawer: 'in the drawer', shelf: 'on the shelf' };
@@ -390,6 +481,9 @@
       busy = false;
     }
   }
+
+  /** A form is open, which shows what went wrong itself. */
+  const asking = $derived(!!(settling || joining || leaving || renaming || archivingChapter || creating || making));
 
   // Making a note into a manuscript is its own step, and shows what will change first.
   let making = $state<{ note: Manuscript; title: string; subtitle: string; series: string; author: string; chapters: string[]; front: string[]; back: string[] } | null>(null);
@@ -455,6 +549,12 @@
         archivingChapter = { m, s };
         problem = '';
       }}
+      onChapterOut={chapterOut}
+      onChapterTo={askManuscript}
+      onNoteInto={(note) => askManuscript(note, null)}
+      onJoinSeries={askSeries}
+      onLeaveSeries={askLeave}
+      problem={asking || !row.length ? '' : problem}
       onMoved={followed}
       onNew={(kind, place) => {
         creating = { kind, place };
@@ -542,7 +642,7 @@
               {#each lately as m (m.path)}
                 <button type="button" class="piece" onclick={() => openPiece(m.kind === 'file' ? m.path : (m.book ?? m.sections[0]?.path ?? m.path))}>
                   <span class="piece-title">{m.title}</span>
-                  <span class="piece-about">{[m.kind === 'file' ? 'Note' : m.series ? `${m.seriesWord} ${m.number ?? ''}`.trim() + ` of ${m.series}` : 'Manuscript', HOME_PLACES[m.place], m.words ? `${m.words.toLocaleString()} words` : ''].filter(Boolean).join(' · ')}</span>
+                  <span class="piece-about">{[m.series ? `${m.seriesWord} ${m.number ?? ''}`.trim() + ` of ${m.series}` : m.kind === 'file' ? 'Note' : 'Manuscript', HOME_PLACES[m.place], m.words ? `${m.words.toLocaleString()} words` : ''].filter(Boolean).join(' · ')}</span>
                   <span class="piece-when">{whenEdited(m.modified)}</span>
                 </button>
               {/each}
@@ -567,6 +667,65 @@
 
 {#if makingEntry}
   <CreateDialog {index} kind="entry" startFolder={likelyCategory(index)} startName={makingEntry.name} onCreate={makeEntry} onCancel={() => (makingEntry = null)} />
+{/if}
+
+{#if settling}
+  <Dialog title={settling.s ? 'Move to another manuscript' : 'Move into a manuscript'} action="Move" ready={!!chosenHome} {busy} {problem} onSubmit={settle} onCancel={() => (settling = null)}>
+    <label for="story-settle" class="label">Move {settling.s?.title ?? settling.m.title} to</label>
+    <!-- svelte-ignore a11y_autofocus -->
+    <select id="story-settle" bind:value={settleIn} autofocus>
+      {#each ['desk', 'drawer', 'shelf'] as const as place}
+        {@const here = homes.filter((x) => x.place === place)}
+        {#if here.length}
+          <optgroup label={HOME_PLACES[place]}>
+            {#each here as x (x.path)}<option value={x.path}>{x.title}</option>{/each}
+          </optgroup>
+        {/if}
+      {/each}
+    </select>
+    {#if chosenHome}
+      <p class="hint">
+        It becomes the last {chosenHome.partWord.toLowerCase()} of {chosenHome.title}{endsInEpilogue(chosenHome.sections) ? ', before the epilogue' : ''}. The text stays as it is.{#if !settling.s && settling.m.series}
+          It leaves {settling.m.series}, because the manuscript is what belongs to a series.{/if}{#if settling.s && settling.m.sections.length === 1}
+          {settling.m.title} keeps its title page, with nothing in it.{/if}
+      </p>
+    {/if}
+  </Dialog>
+{/if}
+
+{#if joining}
+  <Dialog title="Add to a series" action="Add" ready={!!joinTo} {busy} {problem} onSubmit={join} onCancel={() => (joining = null)}>
+    <label for="story-join" class="label">Series</label>
+    <!-- svelte-ignore a11y_autofocus -->
+    <select id="story-join" bind:value={joinName} autofocus={!!allSeries.length}>
+      {#each allSeries as name (name)}<option value={name}>{name}</option>{/each}
+      <option value={NEW_SERIES}>A new series…</option>
+    </select>
+    {#if joinName === NEW_SERIES}
+      <label for="story-join-new" class="label">The new series' name</label>
+      <!-- svelte-ignore a11y_autofocus -->
+      <input id="story-join-new" type="text" bind:value={joinNew} autofocus autocomplete="off" />
+    {/if}
+    {#if joinTo}<p class="hint">{joining.title} becomes {seriesLine(nextPlace(story?.manuscripts ?? [], joinTo)).replace(/^The /, 'the ')}. Its files stay where they are.</p>{/if}
+  </Dialog>
+{/if}
+
+{#if leaving}
+  <Dialog
+    title="Take out of the series"
+    action="Take it out"
+    ready
+    {busy}
+    {problem}
+    onSubmit={async () => {
+      busy = true;
+      const done = await leave(leaving!);
+      busy = false;
+      if (done) leaving = null;
+    }}
+    onCancel={() => (leaving = null)}>
+    <p class="hint">{leaving.title} is the only one in {leaving.series}, so the series goes when it leaves. The threads on the series board are kept, and come back if something joins a series by that name again.</p>
+  </Dialog>
 {/if}
 
 {#if renaming}

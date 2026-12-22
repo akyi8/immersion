@@ -102,6 +102,14 @@ export function readOutline(text: string): OutlineChapter[] {
   return out;
 }
 
+/** The beats at the very start of `text`, above anything else, and the text that follows them. */
+export function leadingBeats(text: string): { beats: Beat[]; rest: string } {
+  const lines = linesOf(text);
+  const blocks = outlineBlocks(lines, -1);
+  if (!blocks.length) return { beats: [], rest: text };
+  return { beats: beatsAt(lines, -1), rest: text.slice(Math.min(lines[blocks.at(-1)!.end].to + 1, text.length)) };
+}
+
 function headingLine(lines: Line[], offset: number): number {
   const n = lines.findIndex((l) => l.from === offset);
   if (n < 0) throw new Error('That chapter has moved. Open the outline again.');

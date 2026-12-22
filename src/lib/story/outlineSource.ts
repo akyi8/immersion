@@ -4,9 +4,11 @@ import { countWords, type Manuscript } from './index.ts';
 import { addChapter, fileTitle, moveChapter, nextChapterTitle, readOutline, removeThreadIn, renameChapter, renameThreadIn, setBeat, setOutline, type Beat } from './outline.ts';
 import { MAIN_THREAD, threadsFromNames, listedThreads, withThreads, type Thread } from './threads.ts';
 import { splitHeader, withHeader } from '../world.ts';
-import { buildStoryIndex } from './index.ts';
-import { readTitlePage, withTitlePage } from './book.ts';
-import { newManuscript, renamePiece, retitleParts } from './manage.ts';
+import { buildStoryIndex, pageOf } from './index.ts';
+import { readTitlePage, setBeatUnderTitle, withTitlePage } from './book.ts';
+import { newManuscript, newNote, renamePiece, retitleParts } from './manage.ts';
+import { endsInEpilogue, renumberChapters } from './chapters.ts';
+import { nextNumber, seriesMembers, withSeries } from './series.ts';
 import { namesIn } from './threads.ts';
 import { readStages, STRUCTURE_IDS, withStage } from './structures.ts';
 
@@ -56,7 +58,7 @@ export interface OutlineSource {
   reorder?(order: number[]): Promise<void>;
   /**
    * On a series board: the words the books use for their parts, one when they agree and
-   * several when they do not, and changing it on every book.
+   * several when they do not, and changing it on every book. None when it holds only notes.
    */
   partWords?(): Promise<string[]>;
   setPartWord?(word: string): Promise<void>;
@@ -189,50 +191,18 @@ export function fileSource(fs: WorldFs, path: string): OutlineSource {
   };
 }
 
-const EPILOGUE = /^epilogue\b/i;
-
 /** A manuscript kept as a folder, whose chapters are its files in name order. */
 export function folderSource(fs: WorldFs, manuscript: Manuscript): OutlineSource {
   const files = manuscript.sections.map((s) => s.path);
   const bookPath = `${manuscript.path}/book.md`;
   const bookText = async () => ((await fs.exists(bookPath)) ? await fs.readText(bookPath) : `# ${manuscript.title}\n`);
 
-  /**
-   * Renumbers chapter files in the given order. Each moves to a temporary name first, so
-   * no two files ever want the same name at once. Returns where each file went.
-   */
+  /** Renumbers the chapter files in the given order. Returns where each file went. */
   async function renumber(order: string[]): Promise<Map<string, string>> {
-    const named = order.map((path, i) => {
-      const folder = path.slice(0, path.lastIndexOf('/'));
-      const name = path.slice(path.lastIndexOf('/') + 1).replace(/^\d+[-_ ]*/, '');
-      return { path, temp: `${path}.reordering`, target: `${folder}/${String(i + 1).padStart(2, '0')}-${name}` };
-    });
-    const moving = named.filter((f) => f.path !== f.target);
-    // A name some other file already holds stops the move before anything is touched.
-    const leaving = new Set(moving.map((f) => f.path));
-    for (const f of moving) {
-      if (!leaving.has(f.target) && (await fs.exists(f.target))) throw new Error(`Another file is already named ${f.target.slice(f.target.lastIndexOf('/') + 1)}. Nothing was moved.`);
-    }
-    try {
-      for (const f of moving) await fs.move(f.path, f.temp);
-      for (const f of moving) await fs.move(f.temp, f.target);
-    } catch (e) {
-      // A move that fails part way must not leave a chapter under its temporary name,
-      // where the app would no longer see it. Each one goes to its new name if that is
-      // free, and back to its old name otherwise.
-      for (const f of moving) {
-        try {
-          if (!(await fs.exists(f.temp))) continue;
-          await fs.move(f.temp, (await fs.exists(f.target)) ? f.path : f.target);
-        } catch {
-          // Left for the next one. The error below tells the writer.
-        }
-      }
-      throw e;
-    }
+    const now = await renumberChapters(fs, order);
     // The board reads the chapters again at once, so this source follows them to their new names.
-    files.splice(0, files.length, ...named.map((f) => f.target));
-    return new Map(named.map((f) => [f.path, f.target]));
+    files.splice(0, files.length, ...now);
+    return new Map(order.map((path, i) => [path, now[i]]));
   }
   async function chapter(i: number) {
     const path = files[i];
@@ -279,7 +249,7 @@ export function folderSource(fs: WorldFs, manuscript: Manuscript): OutlineSource
       for (let k = 2; await fs.exists(path); k++) path = `${manuscript.path}/${n}-${slugify(title)}-${k}.md`;
       await fs.writeText(path, `# ${title}\n\n`);
       // A new chapter goes before an epilogue, which stays last (Cerys, October 25).
-      if (files.length && EPILOGUE.test(manuscript.sections[files.length - 1].title)) {
+      if (endsInEpilogue(manuscript.sections.slice(0, files.length))) {
         const order = [...files.slice(0, -1), path, files[files.length - 1]];
         const moved = await renumber(order);
         return { path: moved.get(path) ?? path, offset: null };
@@ -334,18 +304,21 @@ export function folderSource(fs: WorldFs, manuscript: Manuscript): OutlineSource
  * their title pages number them, with series threads alongside. A book's beat on a
  * series thread is kept in its `book.md`, under the book's title, the way a chapter's
  * beats sit under its heading. The world's `world.md` keeps each series' thread order.
+ *
+ * A note in the series is a card like any other (Mike, December 22, 2026). Its own file
+ * stands in for `book.md`: its header holds its number and its part of the structure, and
+ * its beats sit under its title. It has no chapters, so it has no word for them.
  */
 export function seriesSource(fs: WorldFs, root: string, series: string): OutlineSource {
   async function books() {
     const index = await buildStoryIndex(fs, root);
     const found: { m: Manuscript; book: string; text: string; page: ReturnType<typeof readTitlePage> }[] = [];
-    for (const m of index.manuscripts) {
-      if (!m.book) continue;
-      const text = await fs.readText(m.book);
-      const page = readTitlePage(text, m.title);
-      if (page.series.trim().toLowerCase() === series.trim().toLowerCase()) found.push({ m, book: m.book, text, page });
+    for (const m of seriesMembers(index.manuscripts, series)) {
+      const book = pageOf(m)!;
+      const text = await fs.readText(book);
+      found.push({ m, book, text, page: { ...readTitlePage(text, m.title), title: m.title } });
     }
-    return found.sort((a, b) => (a.page.number ?? 1e9) - (b.page.number ?? 1e9) || a.page.title.localeCompare(b.page.title));
+    return found;
   }
   async function at(i: number) {
     const list = await books();
@@ -354,7 +327,7 @@ export function seriesSource(fs: WorldFs, root: string, series: string): Outline
   }
   /** Writes the series order into each book's number. */
   async function renumber(order: { book: string; text: string; page: ReturnType<typeof readTitlePage> }[]) {
-    for (const [n, b] of order.entries()) if (b.page.number !== n + 1) await fs.writeText(b.book, withTitlePage(b.text, { ...b.page, number: n + 1 }));
+    for (const [n, b] of order.entries()) if (b.page.number !== n + 1) await fs.writeText(b.book, withHeader(b.text, { number: n + 1 }));
   }
   const store: ThreadList = {
     async read() {
@@ -375,16 +348,16 @@ export function seriesSource(fs: WorldFs, root: string, series: string): Outline
     async load() {
       return (await books()).map(({ m, text, page }) => {
         const head = fileTitle(splitHeader(text).body);
-        return { title: page.title, outline: head?.outline ?? '', beats: beatMap(head?.beats ?? []), words: m.words, path: m.book!, offset: null, stages: readStages(text, 'series_stages') };
+        return { title: page.title, outline: head?.outline ?? '', beats: beatMap(head?.beats ?? []), words: m.words, path: pageOf(m)!, offset: null, stages: readStages(text, 'series_stages') };
       });
     },
     async setOutline(i, outline) {
       const { b } = await at(i);
-      await fs.writeText(b.book, setBeatUnderTitle(b.text, '', outline));
+      await fs.writeText(b.book, setBeatUnderTitle(b.text, b.page.title, '', outline));
     },
     async setBeat(i, thread, beat) {
       const { b } = await at(i);
-      await fs.writeText(b.book, setBeatUnderTitle(b.text, thread, beat));
+      await fs.writeText(b.book, setBeatUnderTitle(b.text, b.page.title, thread, beat));
     },
     async rename(i, title) {
       const { b } = await at(i);
@@ -397,12 +370,19 @@ export function seriesSource(fs: WorldFs, root: string, series: string): Outline
       const word = list[list.length - 1]?.page.seriesWord || 'Story';
       let n = list.length + 1;
       let title = `${word} ${n}`;
-      while (await fs.exists(`${root}/${slugify(title)}`)) title = `${word} ${++n}`;
+      while ((await fs.exists(`${root}/${slugify(title)}`)) || (await fs.exists(`${root}/${slugify(title)}.md`))) title = `${word} ${++n}`;
+      const number = nextNumber(list.map((b) => b.page));
+      // A new card is the kind of thing the last one is, so a run of notes goes on as notes.
+      if (list.at(-1)?.m.kind === 'file') {
+        const path = await newNote(fs, root, title);
+        await fs.writeText(path, withSeries(await fs.readText(path), { series, number, seriesWord: word }));
+        return { path, offset: null };
+      }
       const made = await newManuscript(fs, root, title, { profile: last?.profile, author: last?.author, copyright: last?.copyright });
       const book = `${made.folder}/book.md`;
       const page = readTitlePage(await fs.readText(book), title);
-      const parts = list[list.length - 1]?.page.partWord ?? 'Chapter';
-      await fs.writeText(book, withTitlePage(await fs.readText(book), { ...page, series, number: list.length + 1, seriesWord: word, partWord: parts, year: last?.year ?? page.year }));
+      const parts = list.filter((b) => b.m.kind === 'folder').at(-1)?.page.partWord ?? 'Chapter';
+      await fs.writeText(book, withTitlePage(await fs.readText(book), { ...page, series, number, seriesWord: word, partWord: parts, year: last?.year ?? page.year }));
       return { path: book, offset: null };
     },
     async move(from, to) {
@@ -431,12 +411,12 @@ export function seriesSource(fs: WorldFs, root: string, series: string): Outline
     // Books written by hand can disagree, so every word in use is reported, not just the
     // first book's, and setting one word reaches every book that differs (Cerys, October 31).
     async partWords() {
-      return [...new Set((await books()).map((b) => b.page.partWord))];
+      return [...new Set((await books()).filter((b) => b.m.kind === 'folder').map((b) => b.page.partWord))];
     },
     async setPartWord(word) {
       const clean = word.replace(/\s+/g, ' ').trim() || 'Chapter';
       for (const b of await books()) {
-        if (b.page.partWord === clean) continue;
+        if (b.m.kind === 'file' || b.page.partWord === clean) continue;
         await fs.writeText(b.book, withTitlePage(b.text, { ...b.page, partWord: clean }));
         await retitleParts(fs, b.m.path, b.page.partWord, clean);
       }
@@ -446,7 +426,7 @@ export function seriesSource(fs: WorldFs, root: string, series: string): Outline
     },
     async setSeriesWord(word) {
       const clean = word.replace(/\s+/g, ' ').trim() || 'Story';
-      for (const b of await books()) if (b.page.seriesWord !== clean) await fs.writeText(b.book, withTitlePage(b.text, { ...b.page, seriesWord: clean }));
+      for (const b of await books()) if (b.page.seriesWord !== clean) await fs.writeText(b.book, withHeader(b.text, { series_word: clean === 'Story' ? undefined : clean }));
     },
     async setStage(i, structure, part) {
       const { b } = await at(i);
@@ -473,13 +453,4 @@ export function seriesSource(fs: WorldFs, root: string, series: string): Outline
 /** A structure's id, when it is one Immersion knows. */
 function knownStructure(id: unknown): string | null {
   return typeof id === 'string' && STRUCTURE_IDS.includes(id) ? id : null;
-}
-
-/** Sets a beat under a `book.md`'s title heading, keeping its header. */
-function setBeatUnderTitle(text: string, thread: string, beat: string): string {
-  const { body } = splitHeader(text);
-  const head = text.slice(0, text.length - body.length);
-  const title = fileTitle(body);
-  if (!title) throw new Error('This book has no title heading to keep its series beats under.');
-  return head + setBeat(body, title.offset, thread, beat);
 }

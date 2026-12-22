@@ -8,6 +8,7 @@
   import type { WorldFs } from '../../lib/fs/types';
   import { pathItems } from '../../lib/copyPath.svelte';
   import { contextMenu, type MenuEntry } from '../../lib/contextMenu.svelte';
+  import { groupsOf } from '../../lib/story/groups';
   import PieceActions from './PieceActions.svelte';
 
   /**
@@ -15,8 +16,9 @@
    * kind of tree. The desk holds what is being worked on, the drawer what might be worked
    * on later, and the shelf what is finished. Each tab lists manuscripts, which fold to
    * their chapters, and notes, which are single pages. The books of a series gather under
-   * the series' name, which opens its board (Cerys, October 26). The writing heatmap sits
-   * at the foot.
+   * the series' name, which opens its board (Cerys, October 26). Series come first, then
+   * the manuscripts in none, then the notes in none, under a quiet heading each when the
+   * tab holds more than one kind (Mike, December 22, 2026).
    */
   let {
     fs,
@@ -32,6 +34,12 @@
     onMoveChapter,
     onRenameChapter,
     onArchiveChapter,
+    onChapterOut,
+    onChapterTo,
+    onNoteInto,
+    onJoinSeries,
+    onLeaveSeries,
+    problem = '',
     onMoved,
     onMakeManuscript,
     onSeries,
@@ -56,6 +64,18 @@
     onMoveChapter: (m: Manuscript, s: Section, by: number) => void;
     onRenameChapter: (m: Manuscript, s: Section) => void;
     onArchiveChapter: (m: Manuscript, s: Section) => void;
+    /** Moves a chapter out of its manuscript, to a note in the same place. */
+    onChapterOut: (m: Manuscript, s: Section) => void;
+    /** Asks which manuscript a chapter moves to. */
+    onChapterTo: (m: Manuscript, s: Section) => void;
+    /** Asks which manuscript a note becomes the last chapter of. */
+    onNoteInto: (note: Manuscript) => void;
+    /** Asks which series a manuscript or a note joins. */
+    onJoinSeries: (m: Manuscript) => void;
+    /** Takes a manuscript or a note out of its series. */
+    onLeaveSeries: (m: Manuscript) => void;
+    /** What went wrong with the last thing a menu here did, or ''. */
+    problem?: string;
     /** Called after a piece moves, with its new path, or null once archived. */
     onMoved: (from: string, to: string | null) => void;
     /** Starts making a note into a manuscript. */
@@ -84,21 +104,10 @@
 
   const shown = $derived((story?.manuscripts ?? []).filter((m) => m.place === tab));
 
-  /** What the tab lists: series with their books, and manuscripts and notes on their own, by name. */
-  type Row = { kind: 'series'; name: string; books: Manuscript[] } | { kind: 'piece'; m: Manuscript };
-  const rows = $derived.by((): Row[] => {
-    const series = new Map<string, Manuscript[]>();
-    const out: Row[] = [];
-    for (const m of shown) {
-      if (m.kind === 'folder' && m.series) {
-        if (!series.has(m.series)) series.set(m.series, []);
-        series.get(m.series)!.push(m);
-      } else out.push({ kind: 'piece', m });
-    }
-    for (const [name, books] of series) out.push({ kind: 'series', name, books: books.sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || a.title.localeCompare(b.title)) });
-    const sortName = (r: Row) => (r.kind === 'series' ? r.name : r.m.title).replace(/^the\s+/i, '');
-    return out.sort((a, b) => sortName(a).localeCompare(sortName(b), undefined, { sensitivity: 'base' }));
-  });
+  /** What the tab lists: its series, then its manuscripts, then its notes. */
+  const groups = $derived(groupsOf(shown));
+  /** The manuscripts something can move into, wherever they sit. */
+  const manuscripts = $derived((story?.manuscripts ?? []).filter((m) => m.kind === 'folder'));
 
   function seriesOpen(books: Manuscript[]): boolean {
     return books.some(isOpen);
@@ -180,10 +189,12 @@
     ];
     if (m.kind === 'folder') {
       items.push({ label: unfolded(m) ? 'Fold' : 'Unfold', run: () => fold(m, !unfolded(m)) }, { label: `New ${m.partWord.toLowerCase()}`, run: () => onAddChapter(m) });
-      if (m.series) items.push({ label: 'Open the series board', run: () => onSeries(m.series!) });
     } else items.push({ label: 'Make it a manuscript…', run: () => onMakeManuscript(m) });
+    if (m.series) items.push({ label: 'Open the series board', run: () => onSeries(m.series!) });
     items.push('separator');
     for (const [p] of TABS) if (p !== m.place) items.push({ label: `Move to ${PLACE_NAMES[p]}`, run: () => onMoveTo(m, p) });
+    if (m.kind === 'file' && manuscripts.length) items.push({ label: 'Move into a manuscript…', run: () => onNoteInto(m) });
+    items.push(m.series ? { label: 'Take out of the series', run: () => onLeaveSeries(m) } : { label: 'Add to a series…', run: () => onJoinSeries(m) });
     items.push('separator', 
       // A piece in one file is renamed by typing over its page's title. A manuscript in a
       // folder opens on a title page, which shows no title of its own, so it asks in a form.
@@ -212,6 +223,10 @@
       if (at > 0) items.push({ label: 'Move up', run: () => onMoveChapter(m, s, -1) });
       if (at < list.length - 1) items.push({ label: 'Move down', run: () => onMoveChapter(m, s, 1) });
       items.push({ label: 'Rename', run: () => onRenameChapter(m, s) });
+      if (m.kind === 'folder') {
+        items.push('separator', { label: 'Move out to its own page', run: () => onChapterOut(m, s) });
+        if (manuscripts.length > 1) items.push({ label: 'Move to another manuscript…', run: () => onChapterTo(m, s) });
+      }
       items.push('separator');
       items.push({ label: 'Archive', run: () => onArchiveChapter(m, s) });
     }
@@ -345,27 +360,31 @@
       </button>
       <button type="button" class="add" aria-haspopup="menu" onclick={newMenu}>+ New</button>
     </div>
-    {#each rows as row (row.kind === 'series' ? `series:${row.name}` : row.m.path)}
-      {#if row.kind === 'series'}
-        {@const unfold = seriesUnfolded(row.name, row.books)}
-        <div class="manuscript-row series-row" class:current={seriesOpen(row.books)} oncontextmenu={(e) => seriesMenu(e, row.name)} role="presentation">
-          <button type="button" class="fold" aria-label="{unfold ? 'Fold' : 'Unfold'} {row.name}" aria-expanded={unfold} onclick={() => foldSeries(row.name, !unfold)}>
-            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" class:down={unfold}><path d="M3 1.5 L7 5 L3 8.5" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
-          </button>
-          <button type="button" class="manuscript series" title="Open the {row.name} board" onclick={() => onSeries(row.name)}>
-            <span>{row.name}</span><span class="n">{counted(row.books.length, row.books[0]?.seriesWord ?? 'Story')}</span>
-          </button>
-        </div>
-        {#if unfold}
-          <div class="books">
-            {#each row.books as m (m.path)}
-              {@render manuscript(m)}
-            {/each}
+    {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+    {#each groups as group (group.label)}
+      {#if groups.length > 1}<h2 class="label group">{group.label}</h2>{/if}
+      {#each group.rows as row (row.kind === 'series' ? `series:${row.name}` : row.m.path)}
+        {#if row.kind === 'series'}
+          {@const unfold = seriesUnfolded(row.name, row.books)}
+          <div class="manuscript-row series-row" class:current={seriesOpen(row.books)} oncontextmenu={(e) => seriesMenu(e, row.name)} role="presentation">
+            <button type="button" class="fold" aria-label="{unfold ? 'Fold' : 'Unfold'} {row.name}" aria-expanded={unfold} onclick={() => foldSeries(row.name, !unfold)}>
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" class:down={unfold}><path d="M3 1.5 L7 5 L3 8.5" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+            </button>
+            <button type="button" class="manuscript series" title="Open the {row.name} board" onclick={() => onSeries(row.name)}>
+              <span>{row.name}</span><span class="n">{counted(row.books.length, row.books[0]?.seriesWord ?? 'Story')}</span>
+            </button>
           </div>
+          {#if unfold}
+            <div class="books">
+              {#each row.books as m (m.path)}
+                {@render manuscript(m)}
+              {/each}
+            </div>
+          {/if}
+        {:else}
+          {@render manuscript(row.m)}
         {/if}
-      {:else}
-        {@render manuscript(row.m)}
-      {/if}
+      {/each}
     {:else}
       <p class="hint">
         {#if story?.missing}
@@ -613,6 +632,21 @@
     font-size: calc(11px * var(--type));
     color: var(--muted);
     flex-shrink: 0;
+  }
+  /* A quiet heading over each kind, and only when a tab holds more than one. */
+  .group {
+    margin: 18px 18px 4px;
+    font-size: calc(11px * var(--type));
+    font-weight: 400;
+  }
+  .head + .group {
+    margin-top: 6px;
+  }
+  .problem {
+    margin: 4px 18px 8px;
+    font-size: calc(13px * var(--type));
+    line-height: 1.5;
+    color: var(--danger);
   }
   .hint {
     margin: 8px 18px;

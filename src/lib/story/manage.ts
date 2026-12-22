@@ -2,7 +2,7 @@ import { freePath } from '../archive.ts';
 import type { WorldFs } from '../fs/types.ts';
 import { slugify } from '../slug.ts';
 import { splitHeader, withHeader } from '../world.ts';
-import { buildStoryIndex, placeFolder, titleOf, titleFromName, type Manuscript, type Place } from './index.ts';
+import { buildStoryIndex, pageOf, placeFolder, titleOf, titleFromName, type Manuscript, type Place } from './index.ts';
 import { blankPage, fileToFolder, newBook, readTitlePage, withTitlePage, type PageDefaults } from './book.ts';
 
 /**
@@ -58,8 +58,8 @@ export async function archivePiece(fs: WorldFs, path: string, root: string): Pro
   return target;
 }
 
-/** A folder name not yet taken in `dir`. */
-async function freeName(fs: WorldFs, dir: string, slug: string): Promise<string> {
+/** A name not yet taken in `dir`, by a folder or by a page. */
+export async function freeName(fs: WorldFs, dir: string, slug: string): Promise<string> {
   let target = `${dir}/${slug}`;
   for (let n = 2; await fs.exists(target) || (await fs.exists(`${target}.md`)); n++) target = `${dir}/${slug}-${n}`;
   return target;
@@ -130,7 +130,7 @@ export async function newManuscript(
 
 /**
  * Renames a series (Cerys, October 27): every book that names it takes the new name on its
- * title page, wherever the book sits, and the series' threads in `world.md` move with it.
+ * title page, and every note in its header, wherever the book sits, and the series' threads in `world.md` move with it.
  */
 export async function renameSeries(fs: WorldFs, root: string, from: string, to: string): Promise<void> {
   const name = to.trim();
@@ -139,8 +139,9 @@ export async function renameSeries(fs: WorldFs, root: string, from: string, to: 
   const index = await buildStoryIndex(fs, root);
   if (index.manuscripts.some((m) => m.series === name)) throw new Error(`There is already a series called ${name}.`);
   for (const m of index.manuscripts) {
-    if (m.series !== from || !m.book) continue;
-    await fs.writeText(m.book, withHeader(await fs.readText(m.book), { series: name }));
+    const page = pageOf(m);
+    if (m.series !== from || !page) continue;
+    await fs.writeText(page, withHeader(await fs.readText(page), { series: name }));
   }
   if (await fs.exists('world.md')) {
     const text = await fs.readText('world.md');
