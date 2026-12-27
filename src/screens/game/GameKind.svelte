@@ -4,7 +4,7 @@
   import { icons } from '../../lib/icons.svelte';
   import { keepWord, word } from '../../lib/prefs';
   import { errorText } from '../../lib/errors';
-  import { hasPage, type Element, type Kind } from '../../lib/game/elements';
+  import { hasPage, withOldHalves, type Element, type Kind } from '../../lib/game/elements';
   import Pick from '../Pick.svelte';
   import SheetRow from './SheetRow.svelte';
   import type { Placed } from '../../lib/game/game';
@@ -18,7 +18,7 @@
    * form stay as they were, and the page remembers which of the two was last used.
    */
   let {
-    kind,
+    kind: ownKind,
     where,
     worldName,
     elements,
@@ -87,6 +87,9 @@
       problem = errorText(err);
     }
   }
+
+  // A sheet gets a column for an old half that any of its rows still has words in.
+  const kind = $derived(withOldHalves(ownKind, elements.filter((p) => !p.base && p.element.kind === ownKind.id).map((p) => p.element)));
 
   let filter = $state('');
   let naming = $state(false);

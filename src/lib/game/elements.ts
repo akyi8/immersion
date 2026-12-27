@@ -73,6 +73,42 @@ export const bodyPart = (kind: Kind | null | undefined): 'body' | 'flavor' => (h
 /** What the body is called in the form. */
 export const bodyLabel = (kind: Kind | null | undefined): string => kind?.body ?? (hasPage(kind) ? 'Page' : 'Flavor');
 
+/**
+ * The halves of an aspect's text (Cerys, December 27). An aspect once printed its Rules and
+ * its Consequences. It now prints what belongs to the Protagonist and what belongs to the
+ * Narrator. The old lines do not map one to one onto the new halves, so nothing converts
+ * them: a file that still holds an old field keeps it, shows it, and can edit it.
+ */
+const OLD_HALVES: { key: string; label: string; before: string }[] = [
+  { key: 'rules', label: 'Rules', before: 'protagonist' },
+  { key: 'consequences', label: 'Consequences', before: 'protagonist' },
+  { key: 'darkened_rules', label: 'Rules (Darkened)', before: 'darkened_protagonist' },
+  { key: 'darkened_consequences', label: 'Consequences (Darkened)', before: 'darkened_protagonist' },
+];
+
+/**
+ * A kind as some of its elements need it: with a place for each old half that one of them
+ * still has words in and the kind no longer lists. Without one the words would stay in the
+ * file and show nowhere. Each stands just before the half that replaced it. A kind whose
+ * elements hold no such words comes back as it was.
+ */
+export function withOldHalves(kind: Kind, elements: Element[]): Kind {
+  if (!kind.fields.some((f) => f.key === 'protagonist' || f.key === 'narrator')) return kind;
+  const left = OLD_HALVES.filter((o) => !kind.fields.some((f) => f.key === o.key) && elements.some((e) => !emptyValue(e.fields[o.key])));
+  if (!left.length) return kind;
+  const fields = [...kind.fields];
+  const layout = [...kind.layout];
+  for (const { key, label, before } of left) {
+    const field: Field = { key, label, type: 'list', hint: 'This box is from before Protagonist and Narrator. Move its lines into those and it goes away.' };
+    const f = fields.findIndex((x) => x.key === before);
+    fields.splice(f < 0 ? fields.length : f, 0, field);
+    const l = layout.indexOf(before);
+    const body = layout.indexOf('body');
+    layout.splice(l >= 0 ? l : body >= 0 ? body : layout.length, 0, key);
+  }
+  return { ...kind, fields, layout };
+}
+
 export interface Element {
   /** The file's path inside its folder, such as `elements/gear/storm-lamp.md`. */
   path: string;

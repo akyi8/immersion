@@ -67,6 +67,12 @@
   }
 </script>
 
+<!-- One half of the aspect, under its name. The name sits on the rule that divides the
+     halves, so a heading costs the card about a third of a line. -->
+{#snippet half(name: string, rules: string[])}
+  <span class="half"><span class="who">{name}</span>{#each rules as r, i (i)}<span class="rule">{@html renderLines(r)}</span>{/each}</span>
+{/snippet}
+
 {#snippet face(side: 'lit' | 'dark', f: CardFace, lines: number)}
   <span class="face {side}" class:over={lines > 0} aria-hidden={(side === 'dark') !== flipped}>
     <span class="top"><span class="ckind"><Icon name={icon} size={13} />{card.kind}</span>{#if card.hasDark}<span class="state">{side === 'lit' ? 'Lit' : 'Darkened'}</span>{/if}</span>
@@ -90,6 +96,8 @@
       {#if f.flavor}<span class="flavor">{@html renderLines(f.flavor)}</span>{/if}
       {#if f.rules.length}<span class="rules">{#each f.rules as r, i (i)}<span class="rule">{@html renderLines(r)}</span>{/each}</span>{/if}
       {#if f.consequences.length}<span class="rules">{#each f.consequences as r, i (i)}<span class="rule">{@html renderLines(r)}</span>{/each}</span>{/if}
+      {#if f.protagonist.length}{@render half('Protagonist', f.protagonist)}{/if}
+      {#if f.narrator.length}{@render half('Narrator', f.narrator)}{/if}
       {#if side === 'dark' && card.recovery}<span class="rules"><span><span class="ck">Recovery</span> {@html renderLines(card.recovery)}</span></span>{/if}
     </span>
     {#if lines > 0}<span class="warn">Runs over by about {lines} {lines === 1 ? 'line' : 'lines'}</span>{/if}
@@ -272,6 +280,27 @@
     flex-direction: column;
     gap: 4px;
     padding-top: 6px;
+    border-top: 1px solid var(--rule);
+  }
+  .half {
+    display: flex !important;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .who {
+    display: flex !important;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--font-label);
+    font-size: 9px;
+    line-height: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .who::after {
+    content: '';
+    flex: 1;
     border-top: 1px solid var(--rule);
   }
   .rule {

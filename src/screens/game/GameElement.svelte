@@ -4,7 +4,7 @@
   import GameText from './GameText.svelte';
   import { onDestroy } from 'svelte';
   import { Saver, said } from '../../lib/game/saver.svelte';
-  import { bodyLabel, bodyPart, type Element, type Kind } from '../../lib/game/elements';
+  import { bodyLabel, bodyPart, withOldHalves, type Element, type Kind } from '../../lib/game/elements';
   import { effective, type Placed } from '../../lib/game/game';
   import { cardOf } from '../../lib/game/card';
   import AspectCard from './AspectCard.svelte';
@@ -27,7 +27,7 @@
    */
   let {
     placed,
-    kind,
+    kind: ownKind,
     engineName,
     worldName,
     onSave,
@@ -72,6 +72,12 @@
       moving = false;
     }
   }
+
+  // A file from before Protagonist and Narrator keeps a box for what it still says under the
+  // old names. It is settled when the page opens, so a box does not leave while its lines
+  // are being moved out of it.
+  const old = (() => structuredClone($state.snapshot(effective(placed))) as Element)();
+  const kind = $derived(ownKind && withOldHalves(ownKind, [old]));
 
   const SAVE_DELAY_MS = 600;
 
@@ -248,7 +254,7 @@
                 value={fieldText(draft.fields[f.key])}
                 oninput={(e) => setField(f.key, f.type, (e.currentTarget as HTMLTextAreaElement).value)}></textarea>
             {/if}
-            {#if f.type === 'list' && !reskin}<span class="hint">One item a line.</span>{:else if f.hint}<span class="hint">{f.hint}</span>{/if}
+            {#if f.type === 'list' && !reskin}<span class="hint">One item a line.{f.hint ? ` ${f.hint}` : ''}</span>{:else if f.hint}<span class="hint">{f.hint}</span>{/if}
           </label>
         {/if}
       {/if}

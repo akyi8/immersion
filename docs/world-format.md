@@ -407,15 +407,16 @@ Each kind's shape file lists the fields every element of that kind carries, and 
 name: Gear
 fields:
   - { key: availability, label: Availability, type: line }
-  - { key: rules, label: Rules, type: list }
+  - { key: protagonist, label: Protagonist, type: list }
+  - { key: narrator, label: Narrator, type: list }
   - { key: burned, label: Burned, type: text }
-layout: [ availability, flavor, rules, burned ]
+layout: [ availability, flavor, protagonist, narrator, burned ]
 ---
 
 What a protagonist carries.
 ```
 
-A field's type decides how the app edits it. A `line` field is one line, a `text` field is a paragraph, and a `list` field holds one item a line, such as an element's rules. The `layout` places the element's flavor, its body text, among its fields. The body of the shape file says what the kind is.
+A field's type decides how the app edits it. A `line` field is one line, a `text` field is a paragraph, and a `list` field holds one item a line, such as what an aspect gives the player. The `layout` places the element's flavor, its body text, among its fields. The body of the shape file says what the kind is.
 
 A kind with a long list can sort it into families. Two lines in the kind's file do it:
 
@@ -446,7 +447,7 @@ kind: gear
 tags: [ harbor, gear, weapon ]
 vendor: the-chandler
 availability: "2"
-rules:
+protagonist:
   - "**Weapon** *(clears no trouble)*."
 burned: Rusted to the handle.
 ---
@@ -457,8 +458,9 @@ A dock knife with a cork grip, so it floats.
 - **The header is the card and the body is the page**, for a kind that lists `flavor` among its fields, as an aspect's kind does. The header then holds what is printed on the aspect's card, its `flavor` line included. The body is the aspect's page in the book: ordinary markdown that says at length what the card says in brief, with an example under a heading such as `## Example`. Such a kind's `layout` names the body `body`, and its `body:` line says what the form calls it, such as `Page`. A kind that does not list `flavor` as a field keeps the older shape, where the body is the flavor and the layout names it `flavor`. A section, a chapter, and a division are of that older shape: their body is their text.
 - `name` and `kind` name the element and its kind. The file's name, without `.md`, is its id, and the id follows the name, as "File names follow names" below describes.
 - `was` lists the earlier ids of an engine's element whose file the app has renamed. The app writes it, and a world opened later reads it to find its references to the old ids.
-- `summary` is one line saying what the element is, shown on its hover card. An element without one shows its `reminder`, when its kind has that field, as a keyword does, and otherwise the first sentence of its body or of its first rule. A `full_rule` field is shown on the card as where the full rule is written.
-- An aspect's card is drawn from its header and never from its body. An aspect is an element whose kind lists `flavor` among its fields. The lit face reads `prerequisite`, `flavor`, `rules`, and `consequences`. The darkened face reads `darkened_flavor`, `darkened_rules`, `darkened_consequences`, and `recovery`. A field the kind does not have is left off the card, and so is any other field. The tags show on both faces without the kind's own tag, and a tag that is the name of an element labelled `keyword`, in any case, leads to that keyword. The card's size and type size are fixed by the app, so nothing in the files sets them.
+- `summary` is one line saying what the element is, shown on its hover card. An element without one shows its `reminder`, when its kind has that field, as a keyword does, and otherwise the first sentence of its body or of its first `protagonist` line. A `full_rule` field is shown on the card as where the full rule is written.
+- An aspect's card is drawn from its header and never from its body. An aspect is an element whose kind lists `flavor` among its fields. The lit face reads `prerequisite`, `flavor`, `protagonist`, and `narrator`. The darkened face reads `darkened_flavor`, `darkened_protagonist`, `darkened_narrator`, and `recovery`. `protagonist` holds what the aspect gives the player, and `narrator` holds what the narrator brings against the protagonist. Each half prints under its own heading, and an empty half prints nothing. Any other field is left off the card. The tags show on both faces without the kind's own tag, and a tag that is the name of an element labelled `keyword`, in any case, leads to that keyword. The card's size and type size are fixed by the app, so nothing in the files sets them.
+- **Aspects from before the halves.** An aspect once had `rules`, `consequences`, `darkened_rules`, and `darkened_consequences` in place of the two halves. The app still reads all four. A kind that lists them works as it always did, and their lines print on the card without a heading, above any halves. When a kind lists `protagonist` or `narrator` and one of its aspects still has lines under an old name, the aspect's form and the kind's sheet show a box for those lines, and the box goes once it is empty. The app never moves a line from an old field to a half by itself, because the old fields do not say which half a line belongs to.
 - `tags` says where the element belongs and what it is. A `core` tag marks an engine's element. The tags `aspect` and `keyword` decide how the element's name links, as described under "How a game's names link".
 - `vendor` names the id of the vendor element that sells it, in the same world.
 - Every other key is one of the kind's fields.
