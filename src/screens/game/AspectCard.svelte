@@ -68,7 +68,7 @@
 </script>
 
 <!-- One half of the aspect, under its name. The name sits on the rule that divides the
-     halves, so a heading costs the card about a third of a line. -->
+     halves and is set close, so the two headings together cost a face about one line. -->
 {#snippet half(name: string, rules: string[])}
   <span class="half"><span class="who">{name}</span>{#each rules as r, i (i)}<span class="rule">{@html renderLines(r)}</span>{/each}</span>
 {/snippet}
@@ -293,7 +293,8 @@
     gap: 7px;
     font-family: var(--font-label);
     font-size: 9px;
-    line-height: 12px;
+    line-height: 10px;
+    margin: -2px 0;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--muted);
