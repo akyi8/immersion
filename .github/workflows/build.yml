@@ -80,6 +80,8 @@ jobs:
     # failed when the two finished in the same second and one replaced the file while the
     # other was updating it. It is rare, and pushing again clears it. If it recurs, run the
     # two one at a time with max-parallel: 1, which doubles the wait for a build.
+    # Run 194 (January 2, 2027) failed because GitHub had no Mac free to start its job
+    # within 15 minutes. Nothing was wrong with the build, and it needs a new run too.
     strategy:
       fail-fast: false
       matrix:
